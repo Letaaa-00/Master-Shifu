@@ -16,12 +16,19 @@ namespace DigiPhant
         public float[] values;
         public float[] confidence;
     }
+    [Serializable] public class HandCommand
+    {
+        public string action;
+        public float turn;
+    }
     [Serializable] public class PoseFrame
     {
         public int version;
         public int performerCount;
         public bool upperBodyOnly;
         public PerformerFrame[] people;
+        public bool handAvailable;
+        public HandCommand hand;
     }
     [Serializable] public class BoneControl
     {
@@ -54,6 +61,11 @@ namespace DigiPhant
         public bool showControls = true;
         public bool showCameraPreview = true;
         public string Status { get; private set; } = "Test sliders ready";
+        public bool HandModelAvailable { get; private set; }
+        HandCommand latestHand;
+        float lastHandFrame = float.NegativeInfinity;
+        public HandCommand ReadHand(float now) =>
+            now - lastHandFrame <= Mathf.Min(.4f, trackingTimeout) ? latestHand : null;
         public int ReceivedFrames { get; private set; }
         public bool IsCalibrated { get; private set; }
         float calibrationDeadline = -1;
@@ -151,6 +163,8 @@ namespace DigiPhant
             IsCalibrated = false;
             Array.Clear(confidence, 0, confidence.Length);
             Array.Clear(neutral, 0, neutral.Length);
+            latestHand = null;
+            lastHandFrame = float.NegativeInfinity;
             for (int i = 0; i < 4; i++) lastSeen[i] = -1000;
         }
         public bool AcceptPacket(string json, float now)
@@ -187,10 +201,22 @@ namespace DigiPhant
                 for (int k = 0; k < 6; k++)
                 { values[i, k] = Mathf.Clamp(p.values[k], -3, 3); confidence[i, k] = p.confidence[k]; }
             }
+            HandModelAvailable = frame.handAvailable;
+            latestHand = frame.handAvailable && slots.Contains(1) && frame.hand != null && Finite(frame.hand.turn)
+                ? frame.hand : null;
+            lastHandFrame = now;
             ReceivedFrames++;
             return true;
         }
         static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+        string CameraConfiguration(bool reset = false)
+        {
+            var locomotion = GetComponent<DigiPhantLocomotion>();
+            return "{\"version\":1,\"performerCount\":" + performerCount
+                + ",\"upperBodyOnly\":" + (upperBodyOnly ? "true" : "false")
+                + ",\"handDriving\":" + (locomotion && locomotion.useHandGestures ? "true" : "false")
+                + (reset ? ",\"reset\":true}" : "}");
+        }
         public void PollCamera(float now)
         {
             if (socket == null) return;
@@ -198,7 +224,7 @@ namespace DigiPhant
             {
                 if (now >= nextCountRequest)
                 {
-                    var request = Encoding.UTF8.GetBytes("{\"version\":1,\"performerCount\":" + performerCount + ",\"upperBodyOnly\":" + (upperBodyOnly ? "true" : "false") + "}");
+                    var request = Encoding.UTF8.GetBytes(CameraConfiguration());
                     socket.Send(request, request.Length, new IPEndPoint(IPAddress.Loopback, port + 1));
                     nextCountRequest = now + .5f;
                 }
@@ -224,7 +250,7 @@ namespace DigiPhant
             if (socket == null) return;
             try
             {
-                var request = Encoding.UTF8.GetBytes("{\"version\":1,\"performerCount\":" + performerCount + ",\"upperBodyOnly\":" + (upperBodyOnly ? "true" : "false") + ",\"reset\":true}");
+                var request = Encoding.UTF8.GetBytes(CameraConfiguration(true));
                 socket.Send(request, request.Length, new IPEndPoint(IPAddress.Loopback, port + 1));
                 Status = "Reassigning people. Set neutral pose when visible.";
             }

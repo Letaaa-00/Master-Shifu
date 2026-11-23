@@ -20,3 +20,32 @@ DigiPhantStarter/Tracking/.venv/bin/python -m pip install -r DigiPhantStarter/Tr
 姿态模型随 starter 位于 `DigiPhantStarter/Tracking/pose_landmarker_full.task`。
 然后在 Unity 中打开项目和上述场景。场景、DigiPhant 脚本和元数据已纳入本仓库。
 团队版演出视频验收并上传 Drive 后，将观看链接添加到此处。
+
+## MediaPipe 手势驾驶
+
+在项目根目录运行一次，下载 Google 的 Gesture Recognizer 模型：
+
+```sh
+curl -fL https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task -o DigiPhantStarter/Tracking/gesture_recognizer.task
+```
+
+打开 DigiPhant 场景，按 **Play**，选人数、追踪模式和 **Camera**，
+勾选 **P1 right-hand driving**，然后设定 10 秒中立姿势。单人试玩可选 **1 → Seated / upper body**。
+右手保持在画面内，正对镜头。三人模式下只有 P1 的右手负责驾驶，其他身体动作仍按原分工控制骨骼。
+
+| P1 右手 | 大象 |
+| --- | --- |
+| 张掌 | 前行，播放走路动画 |
+| 握拳 | 后退，播放倒退动画 |
+| 张掌或握拳，向预览画面左右倾斜 | 按倾斜幅度转向 |
+| 只伸食指朝上 | 跳一次。手势释放后可再跳 |
+| 只伸食指朝下 | 播放 `lay` 下蹲，松开回到站姿 |
+| 其它手势或手离开画面 | 停止移动 |
+
+手掌向上直立时直行。以未镜像的画面为准，掌指关节相对手腕向画面右侧倾斜时，大象向右转。
+跳跃使用运行时抛物线和已有的跑步姿态，前进中起跳可保留起跳时的前进速度。
+取消勾选可恢复原来的身体驾驶。若刚下载完模型，重新进入 Play 或点击预览的 **Retry**。
+
+Unity 编辑器自动运行本仓库的 `Tracking/bridge.py`，继续使用 starter 的环境和姿态模型。
+Gesture Recognizer 复用同一张相机帧，使用姿态追踪的 P1 右腕定位驾驶者。
+官方模型 SHA-256 为 `97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482`。

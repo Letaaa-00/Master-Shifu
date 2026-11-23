@@ -104,7 +104,7 @@ namespace DigiPhant
                 lock (outputLock) bridgeOutput = "";
                 // WorkingDirectory makes all arguments fixed filenames or validated integers.
                 var info = new ProcessStartInfo(executable,
-                    "-u bridge.py --no-window --people " + controller.performerCount +
+                    "-u ../../Tracking/bridge.py --no-window --people " + controller.performerCount +
                     " --camera " + Mathf.Clamp(cameraIndex, 0, 8) + " --port " + controller.port)
                 {
                     WorkingDirectory = folder, UseShellExecute = false, CreateNoWindow = true,

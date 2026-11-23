@@ -1343,6 +1343,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DigiPhant.DigiPhantLocomotion
   enableLocomotion: 1
+  crouch: {fileID: 1827226128182048838, guid: 469326c2f63cbde4a90ed0537de4fce1, type: 3}
   travelRoot: {fileID: 2103336723}
   elephantAnimator: {fileID: 1659885051}
   animationMotionRoot: {fileID: 1659885050}

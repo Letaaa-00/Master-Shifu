@@ -30,3 +30,10 @@ OpenCV 从相机取帧，MediaPipe 在本机估计姿态。Python 把每个编�
 - 相机索引 0 实机预览成功。单人坐姿模式收到实时 UDP 数据，Unity 报告 P1 已追踪。
 - 用户选择和队友一起完成人体动作测试。三人编号、现场中立校准、实际动作验证、Game 视图录像及 Drive 上传留待该测试。自动编码测试已通过。
 - 在独立的干净 Git 检出中按 README 恢复原始 Elephant 资源和 Python 环境。11 项 Python 测试及 Unity 的骨骼/追踪和步态两套验证再次通过。
+
+## 手势驾驶扩展
+
+另加 MediaPipe Gesture Recognizer，使用 P1 右手驾驶。设置、模型下载和手势表见 README。
+桥接脚本在本仓库的 `Tracking/`，模型放在 starter 的 `Tracking/` 目录。
+新增 3 项 Python 手势测试，原有 11 项 Python 测试通过，官方模型可运行 VIDEO 推理。
+Unity 验证覆盖张掌转向、握拳倒退、单次起跳、落地、下蹲与追踪超时。真人手势联动仍需现场验证。

@@ -119,6 +119,41 @@ namespace DigiPhant.Editor
             loco.enableLocomotion = false;
             c.ApplyControls(103, 1 / 60f);
             Check(!loco.AnimationActive && !loco.elephantAnimator.enabled, "Locomotion shutdown failed");
+            loco.enableLocomotion = true;
+            loco.useHandGestures = true;
+            Check(loco.crouch != null && loco.crouch.name == "lay", "Crouch clip was not bound");
+            c.inputMode = InputMode.Camera;
+            void SendHand(string action, float turn, float now)
+            {
+                var frame = Frame(0, 0);
+                frame.handAvailable = true;
+                frame.hand = action == null ? null : new HandCommand { action = action, turn = turn };
+                Check(c.AcceptPacket(JsonUtility.ToJson(frame), now), "Hand packet rejected");
+            }
+            SendHand(null, 0, 110);
+            Check(c.CalibrateAt(110), "Hand mode calibration failed");
+            SendHand("forward", .6f, 110);
+            c.ApplyControls(110, .1f);
+            Check(loco.CurrentAction == "Walk right" && loco.CurrentSpeed > 0, "Palm and tilt failed");
+            SendHand("backward", -.6f, 110.1f);
+            c.ApplyControls(110.1f, .1f);
+            Check(loco.CurrentAction == "Backward" && loco.CurrentSpeed < 0, "Fist failed");
+            SendHand("jump", 0, 110.2f);
+            c.ApplyControls(110.2f, .1f);
+            Check(loco.CurrentAction == "Jump" && loco.travelRoot.position.y > origin.y, "Jump has no lift");
+            for (int i = 1; i <= 9; i++)
+            {
+                SendHand("jump", 0, 110.2f + i * .1f);
+                c.ApplyControls(110.2f + i * .1f, .1f);
+            }
+            Check(loco.CurrentAction == "Idle" && Mathf.Abs(loco.travelRoot.position.y - origin.y) < .001f,
+                "Held jump retriggered or failed to land");
+            SendHand("crouch", 0, 111.2f);
+            c.ApplyControls(111.2f, .1f);
+            Check(loco.CurrentAction == "Crouch" && loco.CurrentSpeed == 0, "Crouch failed");
+            c.ApplyControls(112, .1f);
+            Check(loco.CurrentAction == "Idle" && loco.CurrentSpeed == 0, "Stale hand input did not stop");
+            Debug.Log("DIGIPHANT_HAND_VALIDATION_OK: palm, fist, tilt, jump, crouch, timeout");
             EditorSceneManager.OpenScene(DigiPhantSetup.ScenePath);
             Debug.Log("DIGIPHANT_LOCOMOTION_VALIDATION_OK: gaits, world travel, turns, additive gestures, no accumulation, compound signals, tracking loss, limits, reset");
         }
