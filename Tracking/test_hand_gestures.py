@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import unittest
 
-from hand_gestures import hand_command
+from hand_gestures import hand_command, head_steering
 
 
 def point(x, y):
@@ -23,15 +23,22 @@ class HandCommandTests(unittest.TestCase):
     def command(self, category):
         return hand_command(result(category, self.hand), self.wrist, .2, 1)
 
-    def test_palm_and_fist_use_opposite_throttle_and_signed_tilt(self):
-        self.hand[9] = point(.54, .43)
-        palm = self.command("Open_Palm")
-        self.assertEqual(palm["action"], "forward")
-        self.assertGreater(palm["turn"], 0)
-        self.hand[9] = point(.46, .43)
-        fist = self.command("Closed_Fist")
-        self.assertEqual(fist["action"], "backward")
-        self.assertLess(fist["turn"], 0)
+    def test_palm_and_fist_use_head_steering(self):
+        pose = [self.wrist] * 7
+        pose[3], pose[6] = point(.55, .45), point(.45, .45)
+        self.assertEqual(head_steering(pose, 1), 0)
+        pose[0] = point(.53, .50)
+        turn_left = head_steering(pose, 1)
+        self.assertLess(turn_left, 0)
+        palm = hand_command(result("Open_Palm", self.hand), self.wrist, .2, 1, turn_left)
+        self.assertEqual(palm, {"action": "forward", "turn": turn_left})
+        pose[0] = point(.47, .50)
+        turn_right = head_steering(pose, 1)
+        self.assertGreater(turn_right, 0)
+        fist = hand_command(result("Closed_Fist", self.hand), self.wrist, .2, 1, turn_right)
+        self.assertEqual(fist, {"action": "backward", "turn": turn_right})
+        pose[0].visibility = 0
+        self.assertEqual(head_steering(pose, 1), 0)
 
     def test_vertical_pointing(self):
         self.hand[8] = point(.5, .35)

@@ -176,7 +176,7 @@ namespace DigiPhant
             bool crouching = false;
             if (handMode)
             {
-                var hand = controller.IsCalibrated ? controller.ReadHand(now) : null;
+                var hand = controller.ReadHand(now);
                 string gesture = hand?.action;
                 if (gesture == "jump")
                 {
@@ -322,7 +322,7 @@ namespace DigiPhant
                     string gesture = controller.ReadHand(Time.realtimeSinceStartup)?.action ?? "None";
                     string detail = controller.HandModelAvailable ? "P1 gesture: " + gesture
                         : "Gesture model unavailable or camera is connecting";
-                    GUILayout.Label(detail + "\nOpen palm / fist: walk / reverse. Tilt: steer. Point up / down: jump / crouch.", label, GUILayout.Width(width));
+                    GUILayout.Label(detail + "\nOpen palm / fist: walk / reverse. Turn your head to steer. Point up / down: jump / crouch.", label, GUILayout.Width(width));
                 }
                 else GUILayout.Label("Speed and steering use the movement mappings in the Inspector.", label, GUILayout.Width(width));
             }

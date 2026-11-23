@@ -2,7 +2,25 @@
 import math
 
 
-def hand_command(result, wrist, shoulder_width, aspect):
+def head_steering(pose, aspect):
+    """Estimate signed head turn relative to the eye line, in the pilot's directions."""
+    nose, left_eye, right_eye = (pose[index] for index in (0, 3, 6))
+    if any(min(p.visibility, p.presence) < .5 for p in (nose, left_eye, right_eye)):
+        return 0.0
+    eye_x = (left_eye.x - right_eye.x) * aspect
+    eye_y = left_eye.y - right_eye.y
+    width_squared = eye_x * eye_x + eye_y * eye_y
+    if not math.isfinite(width_squared) or width_squared < .0001:
+        return 0.0
+    nose_x = (nose.x - (left_eye.x + right_eye.x) / 2) * aspect
+    nose_y = nose.y - (left_eye.y + right_eye.y) / 2
+    offset = (nose_x * eye_x + nose_y * eye_y) / width_squared
+    if not math.isfinite(offset):
+        return 0.0
+    return math.copysign(min(1, max(0, (abs(offset) - .09) / .32)), -offset)
+
+
+def hand_command(result, wrist, shoulder_width, aspect, turn=0.0):
     if min(wrist.visibility, wrist.presence) < .5:
         return None
 
@@ -39,8 +57,5 @@ def hand_command(result, wrist, shoulder_width, aspect):
         if abs(dy) >= .65 * palm and abs(dy) > 1.35 * abs(dx):
             return dict(action='jump' if dy < 0 else 'crouch', turn=0)
     if category in ('Open_Palm', 'Closed_Fist'):
-        middle = point(hand[9])
-        tilt = (middle[0] - origin[0]) / palm
-        turn = math.copysign(min(1, max(0, (abs(tilt) - .16) / .64)), tilt)
         return dict(action='forward' if category == 'Open_Palm' else 'backward', turn=turn)
     return None

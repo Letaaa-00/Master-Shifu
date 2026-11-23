@@ -9,7 +9,7 @@ from pathlib import Path
 import socket
 import time
 
-from hand_gestures import hand_command
+from hand_gestures import hand_command, head_steering
 
 TRACKING_DIR = Path(__file__).resolve().parent.parent / 'DigiPhantStarter' / 'Tracking'
 
@@ -239,7 +239,7 @@ def main():
                     aspect = w / h
                     shoulder_width = math.hypot((pilot[11].x - pilot[12].x) * aspect, pilot[11].y - pilot[12].y)
                     packet['hand'] = hand_command(recognizer.recognize_for_video(image, timestamp),
-                                                  pilot[16], shoulder_width, aspect)
+                                                  pilot[16], shoulder_width, aspect, head_steering(pilot, aspect))
                 sender.sendto(json.dumps(packet, allow_nan=False).encode(), ('127.0.0.1', args.port))
                 # Draw every detection, even while waiting for the full group or
                 # rejecting an ambiguous identity. Only assigned bodies drive Unity.

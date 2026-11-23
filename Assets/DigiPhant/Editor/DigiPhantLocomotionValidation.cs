@@ -131,7 +131,7 @@ namespace DigiPhant.Editor
                 Check(c.AcceptPacket(JsonUtility.ToJson(frame), now), "Hand packet rejected");
             }
             SendHand(null, 0, 110);
-            Check(c.CalibrateAt(110), "Hand mode calibration failed");
+            Check(!c.IsCalibrated, "Hand test must exercise driving before body calibration");
             SendHand("forward", .6f, 110);
             c.ApplyControls(110, .1f);
             Check(loco.CurrentAction == "Walk right" && loco.CurrentSpeed > 0, "Palm and tilt failed");
