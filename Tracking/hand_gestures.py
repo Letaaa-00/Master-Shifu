@@ -1,6 +1,9 @@
 """Map MediaPipe hand evidence to the movement of performer one's elephant."""
 import math
 
+# Minimum recognizer score for each gesture; anything not listed needs 0.65.
+MIN_SCORE = {'Open_Palm': .5}
+
 
 def head_steering(pose, aspect):
     """Estimate signed head turn relative to the eye line, in the pilot's directions."""
@@ -38,7 +41,10 @@ def hand_command(result, wrist, shoulder_width, aspect, turn=0.0):
         return None
     hand = result.hand_landmarks[index]
     categories = result.gestures[index]
-    category = categories[0].category_name if categories and categories[0].score >= .65 else ''
+    # Laptop webcams rate a real open palm at only about 0.6-0.7, so it gets a lower bar
+    # than the other gestures, which score well above 0.7.
+    top = categories[0] if categories else None
+    category = top.category_name if top and top.score >= MIN_SCORE.get(top.category_name, .65) else ''
     origin = point(hand[0])
 
     # The index fingertip must extend distinctly past its knuckle; the other

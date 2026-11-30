@@ -8,9 +8,9 @@ def point(x, y):
     return SimpleNamespace(x=x, y=y, visibility=1, presence=1)
 
 
-def result(category, hand):
+def result(category, hand, score=.95):
     return SimpleNamespace(hand_landmarks=[hand],
-                           gestures=[[SimpleNamespace(category_name=category, score=.95)]])
+                           gestures=[[SimpleNamespace(category_name=category, score=score)]])
 
 
 class HandCommandTests(unittest.TestCase):
@@ -49,6 +49,13 @@ class HandCommandTests(unittest.TestCase):
         self.assertEqual(self.command("None")["action"], "crouch")
         self.hand[8] = point(.62, .57)
         self.assertIsNone(self.command("None"))
+
+    def test_webcam_strength_open_palm_still_drives(self):
+        # Scores measured on a MacBook camera: open palm 0.60-0.69, fist 0.73-0.87.
+        palm = hand_command(result("Open_Palm", self.hand, .6), self.wrist, .2, 1)
+        self.assertEqual(palm["action"], "forward")
+        self.assertIsNone(hand_command(result("Open_Palm", self.hand, .45), self.wrist, .2, 1))
+        self.assertIsNone(hand_command(result("Closed_Fist", self.hand, .6), self.wrist, .2, 1))
 
     def test_unassigned_hand_never_drives(self):
         other_wrist = point(.1, .1)

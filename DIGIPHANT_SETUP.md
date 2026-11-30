@@ -37,3 +37,13 @@ OpenCV 从相机取帧，MediaPipe 在本机估计姿态。Python 把每个编�
 桥接脚本在本仓库的 `Tracking/`，模型放在 starter 的 `Tracking/` 目录。
 新增 3 项 Python 手势测试，原有 11 项 Python 测试通过，官方模型可运行 VIDEO 推理。
 Unity 验证覆盖张掌转向、握拳倒退、单次起跳、落地、下蹲与追踪超时。真人手势联动仍需现场验证。
+
+## 功夫练武场场景
+
+- 新场景 `Assets/StudentWork/Scenes/DigiPhant_KungFu.unity` 由参考场景复制而来，加入预制体 `Assets/StudentWork/KungFuDojo/Prefabs/KungFuTrainingGround.prefab`。参考场景 `Assets/DigiPhant/Scenes/DigiPhant.unity` 及 `Assets/DigiPhant` 下的脚本没有改动。
+- 练武场由 `Assets/StudentWork/KungFuDojo/Editor/` 的四个脚本生成，只有布景，没有碰撞体和运行时脚本。金色圆环对应 `stageRadius = 15`，高的物体都在大象和跟随相机的活动范围之外。
+- 新场景里改动的设置：隐藏 `Stage` 与距离网格；主相机改为 Skybox 背景、远裁剪面 1500、视野 44°、低机位；`Key Light` 的颜色、强度和方向；天空盒、线性雾和三色环境光。菜单 **DigiPhant > Kung Fu > Camera > Original reference angle** 可恢复原机位。
+- 两套配色 Jade Morning（默认）与 Crimson Dusk 用菜单 **DigiPhant > Kung Fu > Mood** 切换。
+- 验证（2026-11-24，Apple Silicon Mac，Unity 6000.6.10f1 批处理模式）：脚本编译通过，资源与场景生成成功；用游戏相机和六个巡视机位渲染了两套配色的静帧并逐张检查，材质、阴影、天空方向正确。结果图在 `Docs/`。
+- 尚未验证：新场景的 Play 模式、相机追踪下的实际行走、录制。这些需要在编辑器里由真人测试。
+- 这台 Mac 上系统 Python 为 3.9.6，按 README 建立的 `DigiPhantStarter/Tracking/.venv` 可用：`pip check` 通过，starter 的 11 项和本仓库的 3 项 Python 测试通过。

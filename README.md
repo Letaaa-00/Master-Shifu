@@ -49,3 +49,15 @@ curl -fL https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gest
 Unity 编辑器自动运行本仓库的 `Tracking/bridge.py`，继续使用 starter 的环境和姿态模型。
 Gesture Recognizer 复用同一张相机帧，使用姿态追踪的 P1 右腕定位驾驶者。
 官方模型 SHA-256 为 `97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482`。
+
+## 功夫练武场
+
+`Assets/StudentWork/Scenes/DigiPhant_KungFu.unity` 是 DigiPhant 场景的副本，换上了功夫主题的练武场：
+石板广场、大殿、双塔、木人桩和梅花桩等器械，以及云海里的群山。操作方式不变，原场景没有改动。
+
+| 晨光翠色 | 赤霞黄昏 |
+| --- | --- |
+| ![Jade Morning](Docs/kungfu-jade-morning.jpg) | ![Crimson Dusk](Docs/kungfu-crimson-dusk.jpg) |
+
+用菜单 **DigiPhant > Kung Fu** 切换两套配色、切换机位或重新生成。
+说明见 [Assets/StudentWork/KungFuDojo/README.md](Assets/StudentWork/KungFuDojo/README.md)。
