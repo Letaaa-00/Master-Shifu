@@ -336,6 +336,7 @@ namespace DigiPhant
                 }
                 target = Mathf.Clamp(target * c.sensitivity, -1, 1);
                 c.current = c.smoothing <= 0 ? target : Mathf.Lerp(c.current, target, 1 - Mathf.Exp(-c.smoothing * dt));
+                if (animated && locomotion.ApplyKickPose(c)) continue;
                 if (c.bones == null || c.localAxis.sqrMagnitude < .0001f) continue;
                 foreach (var bone in c.bones)
                     if (bone != null && rest.ContainsKey(bone))

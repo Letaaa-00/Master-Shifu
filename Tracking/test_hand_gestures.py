@@ -57,6 +57,10 @@ class HandCommandTests(unittest.TestCase):
         self.assertIsNone(hand_command(result("Open_Palm", self.hand, .45), self.wrist, .2, 1))
         self.assertIsNone(hand_command(result("Closed_Fist", self.hand, .6), self.wrist, .2, 1))
 
+    def test_victory_is_a_kick(self):
+        self.assertEqual(self.command("Victory"), {"action": "kick", "turn": 0})
+        self.assertIsNone(hand_command(result("Victory", self.hand, .6), self.wrist, .2, 1))
+
     def test_unassigned_hand_never_drives(self):
         other_wrist = point(.1, .1)
         self.assertIsNone(hand_command(result("Open_Palm", self.hand), other_wrist, .2, 1))

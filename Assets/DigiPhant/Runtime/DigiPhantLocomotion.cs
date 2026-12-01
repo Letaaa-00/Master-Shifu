@@ -48,6 +48,7 @@ namespace DigiPhant
         public Animator elephantAnimator;
         public Transform animationMotionRoot;
         public Camera followCamera;
+        [SerializeField] bool useRearFollowCamera;
         public bool followElephant = true;
         public AnimationClip idle, walk, run, backward, turnLeft, turnRight, walkLeft, walkRight, runLeft, runRight;
         public MovementDriver forward = new MovementDriver { sources = new[] { new MovementSource { movement = Movement.LeftHandHeight } } };
@@ -74,7 +75,7 @@ namespace DigiPhant
         readonly string[] actions = { "Idle", "Walk", "Run", "Backward", "Turn left", "Turn right", "Walk left", "Walk right", "Run left", "Run right", "Jump", "Crouch" };
         readonly Dictionary<Transform, Pose> restPose = new Dictionary<Transform, Pose>();
         Vector3 startPosition, cameraOffset, cameraStart, motionPosition;
-        Quaternion startRotation, motionRotation;
+        Quaternion startRotation, motionRotation, cameraStartRotation, cameraHeading;
         bool initialised;
         bool previousAnimatorEnabled, previousRootMotion;
         AnimatorCullingMode previousCulling;
@@ -82,20 +83,40 @@ namespace DigiPhant
         const int JumpAction = 10;
         const int CrouchAction = 11;
         const float JumpDuration = .75f;
+        const float KickDuration = .65f;
         float throttle, turn, cycle;
         float jumpTime = JumpDuration, jumpSpeed, crouchTime;
         float lastJumpSignal = float.NegativeInfinity;
+        float kickTime = KickDuration, lastKickSignal = float.NegativeInfinity;
+        BoneControl kickLeg;
 
-        void OnEnable() { controller = GetComponent<DigiPhantController>(); }
+        WoodenDummyTrial woodenDummyTrial;
+        bool guidedJump;
+        float groundHeight;
+        Vector3 guidedJumpOrigin, guidedJumpTarget;
+
+        void OnEnable()
+        {
+            controller = GetComponent<DigiPhantController>();
+            woodenDummyTrial = GetComponent<WoodenDummyTrial>();
+        }
         public bool Initialise()
         {
             if (initialised) return true;
             if (!travelRoot || !elephantAnimator || !animationMotionRoot || !idle || !walk || !run || !backward || !turnLeft || !turnRight)
             { CurrentAction = "Locomotion setup incomplete"; return false; }
             controller = GetComponent<DigiPhantController>();
+            kickLeg = Array.Find(controller.controls, control => control != null && control.label == "Front left leg");
             startPosition = travelRoot.position;
+            groundHeight = startPosition.y;
             startRotation = travelRoot.rotation;
-            if (followCamera) { cameraStart = followCamera.transform.position; cameraOffset = cameraStart - startPosition; }
+            if (followCamera)
+            {
+                cameraStart = followCamera.transform.position;
+                cameraStartRotation = followCamera.transform.rotation;
+                cameraOffset = cameraStart - startPosition;
+                if (followElephant && useRearFollowCamera) UpdateFollowCamera(startPosition, 0, snap: true);
+            }
             motionPosition = animationMotionRoot.localPosition;
             motionRotation = animationMotionRoot.localRotation;
             foreach (var bone in elephantAnimator.GetComponentsInChildren<Transform>())
@@ -155,14 +176,17 @@ namespace DigiPhant
             testForward = testSteering = throttle = turn = CurrentSpeed = 0;
             CurrentAction = "Idle";
             jumpTime = JumpDuration;
+            guidedJump = false;
             jumpSpeed = crouchTime = 0;
             lastJumpSignal = float.NegativeInfinity;
+            lastKickSignal = float.NegativeInfinity;
+            kickTime = KickDuration;
             if (initialised && travelRoot)
             {
                 Vector3 ground = travelRoot.position;
-                ground.y = startPosition.y;
+                ground.y = groundHeight;
                 travelRoot.position = ground;
-                if (followElephant && followCamera) followCamera.transform.position = ground + cameraOffset;
+                UpdateFollowCamera(ground, 0, snap: true);
             }
         }
         public bool Evaluate(float now, float dt)
@@ -178,14 +202,30 @@ namespace DigiPhant
             {
                 var hand = controller.ReadHand(now);
                 string gesture = hand?.action;
-                if (gesture == "jump")
+                if (gesture == "jump" && kickTime >= KickDuration)
                 {
                     if (jumpTime >= JumpDuration && now - lastJumpSignal > .25f)
                     {
                         jumpTime = 0;
                         jumpSpeed = Mathf.Max(0, CurrentSpeed);
+                        guidedJump = woodenDummyTrial && woodenDummyTrial.TryGetJumpTarget(travelRoot.position, out guidedJumpTarget);
+                        if (guidedJump)
+                        {
+                            guidedJumpOrigin = travelRoot.position;
+                            guidedJumpTarget.y += startPosition.y;
+                            Vector3 heading = guidedJumpTarget - guidedJumpOrigin;
+                            heading.y = 0;
+                            if (heading.sqrMagnitude > .001f)
+                                travelRoot.rotation = Quaternion.LookRotation(heading);
+                        }
                     }
                     lastJumpSignal = now;
+                }
+                if (gesture == "kick")
+                {
+                    if (kickLeg != null && jumpTime >= JumpDuration && kickTime >= KickDuration && now - lastKickSignal > .25f)
+                        kickTime = 0;
+                    lastKickSignal = now;
                 }
                 crouching = gesture == "crouch";
                 desiredForward = gesture == "forward" ? runThreshold : gesture == "backward" ? -.8f : 0;
@@ -220,15 +260,31 @@ namespace DigiPhant
                 CurrentSpeed = controller.ReadHand(now) != null ? jumpSpeed : 0;
                 turn = 0;
             }
-            else if (crouching)
+            bool kicking = handMode && kickTime < KickDuration;
+            if (kicking)
+            {
+                action = 0;
+                CurrentSpeed = turn = throttle = 0;
+                float strikeTime = KickDuration * .52f;
+                bool beforeStrike = kickTime < strikeTime;
+                kickTime = Mathf.Min(KickDuration, kickTime + dt);
+                if (beforeStrike && kickTime >= strikeTime && woodenDummyTrial)
+                    woodenDummyTrial.TryKickAmbush(travelRoot.position, travelRoot.forward);
+            }
+            else if (!jumping && crouching)
             {
                 action = CrouchAction;
                 CurrentSpeed = turn = 0;
             }
-            if (!handMode) jumpTime = JumpDuration;
+            if (!handMode)
+            {
+                jumpTime = JumpDuration;
+                guidedJump = false;
+                kickTime = KickDuration;
+            }
             float crouchEnd = Mathf.Max(0, clips[CrouchAction].length - .01f);
             crouchTime = Mathf.MoveTowards(crouchTime, crouching ? crouchEnd : 0, dt * 2);
-            CurrentAction = actions[action];
+            CurrentAction = kicking ? "Kick" : actions[action];
             float animationRate = action == 0 ? 1 : throttle != 0
                 ? Mathf.Max(.15f, Mathf.Abs(CurrentSpeed) / (throttle < 0 ? backwardSpeed : running ? runSpeed : walkSpeed))
                 : Mathf.Max(.15f, Mathf.Abs(turn) * turnDegreesPerSecond / 18.75f);
@@ -259,18 +315,83 @@ namespace DigiPhant
                 }
             }
             float jumpPhase = jumpTime / JumpDuration;
-            destination.y = startPosition.y + (jumping ? jumpHeight * 4 * jumpPhase * (1 - jumpPhase) : 0);
+            float jumpArc = jumping ? jumpHeight * 4 * jumpPhase * (1 - jumpPhase) : 0;
+            if (guidedJump)
+            {
+                destination = Vector3.Lerp(guidedJumpOrigin, guidedJumpTarget, jumpPhase);
+                // Rise above the platform edge first when jumping up, and clear it before descending.
+                float easedHeight = guidedJumpTarget.y > guidedJumpOrigin.y
+                    ? 1 - Mathf.Pow(1 - jumpPhase, 3)
+                    : jumpPhase * jumpPhase * jumpPhase;
+                destination.y = Mathf.Lerp(guidedJumpOrigin.y, guidedJumpTarget.y, easedHeight) + jumpArc;
+                if (jumpTime >= JumpDuration)
+                {
+                    groundHeight = guidedJumpTarget.y;
+                    guidedJump = false;
+                }
+            }
+            else
+            {
+                destination.y = groundHeight + jumpArc;
+                if (woodenDummyTrial)
+                {
+                    destination = woodenDummyTrial.BlockPosts(travelRoot.position, destination);
+                    destination = woodenDummyTrial.ConstrainPlatform(travelRoot.position, destination, groundHeight);
+                }
+            }
             travelRoot.position = destination;
-            if (followElephant && followCamera) followCamera.transform.position = destination + cameraOffset;
+            UpdateFollowCamera(destination, dt);
             return true;
         }
+        public bool ApplyKickPose(BoneControl control)
+        {
+            if (control != kickLeg || kickTime >= KickDuration || control.bones == null)
+                return false;
+
+            float phase = kickTime / KickDuration;
+            float amount;
+            if (phase < .28f)
+                amount = Mathf.SmoothStep(0, -.30f, phase / .28f);
+            else if (phase < .52f)
+                amount = Mathf.SmoothStep(-.30f, 1.55f, (phase - .28f) / .24f);
+            else
+                amount = Mathf.SmoothStep(1.55f, 0, (phase - .52f) / .48f);
+
+            foreach (var bone in control.bones)
+                if (bone) bone.localRotation *= Quaternion.AngleAxis(amount * control.degrees, control.localAxis.normalized);
+            return true;
+        }
+
+        void UpdateFollowCamera(Vector3 position, float dt, bool snap = false)
+        {
+            if (!followElephant || !followCamera) return;
+            if (!useRearFollowCamera)
+            {
+                followCamera.transform.position = position + cameraOffset;
+                return;
+            }
+
+            Quaternion heading = Quaternion.LookRotation(travelRoot.forward, Vector3.up);
+            cameraHeading = snap ? heading : Quaternion.Slerp(cameraHeading, heading, 1 - Mathf.Exp(-9 * dt));
+            // Track the travel plane so the view stays level through a jump.
+            position.y = groundHeight;
+            Vector3 eye = position + cameraHeading * new Vector3(0, 6.5f, -9.5f);
+            Vector3 target = position + cameraHeading * new Vector3(0, 1f, 3f);
+            followCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(target - eye));
+        }
+
         public void ResetPosition()
         {
             if (!Initialise()) return;
+            groundHeight = startPosition.y;
             StopMotion();
             travelRoot.SetPositionAndRotation(startPosition, startRotation);
-            if (followCamera) followCamera.transform.position = cameraStart;
+            if (followElephant && followCamera && useRearFollowCamera)
+                UpdateFollowCamera(startPosition, 0, snap: true);
+            else if (followCamera)
+                followCamera.transform.position = cameraStart;
             controller.InvalidateCalibration();
+            if (woodenDummyTrial) woodenDummyTrial.ResetTrial();
         }
         public void StopAnimation()
         {
@@ -293,7 +414,7 @@ namespace DigiPhant
             if (initialised)
             {
                 if (travelRoot) travelRoot.SetPositionAndRotation(startPosition, startRotation);
-                if (followCamera) followCamera.transform.position = cameraStart;
+                if (followCamera) followCamera.transform.SetPositionAndRotation(cameraStart, cameraStartRotation);
             }
             initialised = false;
             restPose.Clear();
@@ -322,7 +443,7 @@ namespace DigiPhant
                     string gesture = controller.ReadHand(Time.realtimeSinceStartup)?.action ?? "None";
                     string detail = controller.HandModelAvailable ? "P1 gesture: " + gesture
                         : "Gesture model unavailable or camera is connecting";
-                    GUILayout.Label(detail + "\nOpen palm / fist: walk / reverse. Turn your head to steer. Point up / down: jump / crouch.", label, GUILayout.Width(width));
+                    GUILayout.Label(detail + "\nOpen palm / fist: walk / reverse. Turn your head to steer. Point up / down: jump / crouch. V sign: kick.", label, GUILayout.Width(width));
                 }
                 else GUILayout.Label("Speed and steering use the movement mappings in the Inspector.", label, GUILayout.Width(width));
             }

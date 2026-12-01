@@ -547,6 +547,7 @@ GameObject:
   - component: {fileID: 211509063}
   - component: {fileID: 211509062}
   - component: {fileID: 211509061}
+  - component: {fileID: 211509064}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -621,13 +622,57 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 211509060}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.022006845, y: 0.9337856, z: 0.058319792, w: -0.35236195}
-  m_LocalPosition: {x: 7.7843766, y: 2.3588636, z: 9.673175}
+  m_LocalRotation: {x: 0.20577294, y: 0, z: 0, w: 0.9785998}
+  m_LocalPosition: {x: 0, y: 6.51015, z: -9.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &211509064
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 211509060}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &216788040
 GameObject:
   m_ObjectHideFlags: 0
@@ -998,6 +1043,7 @@ GameObject:
   m_Component:
   - component: {fileID: 463393714}
   - component: {fileID: 463393713}
+  - component: {fileID: 463393715}
   m_Layer: 0
   m_Name: Key Light
   m_TagString: Untagged
@@ -1085,6 +1131,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &463393715
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 463393712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1001 &504439212
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1240,6 +1315,7 @@ GameObject:
   - component: {fileID: 557435876}
   - component: {fileID: 557435875}
   - component: {fileID: 557435877}
+  - component: {fileID: 1987331041}
   m_Layer: 0
   m_Name: DigiPhant Controls
   m_TagString: Untagged
@@ -1259,9 +1335,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d5b7343959ed463f9c888248fe5a6c3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DigiPhant.DigiPhantController
-  inputMode: 0
-  performerCount: 3
-  upperBodyOnly: 0
+  inputMode: 1
+  performerCount: 1
+  upperBodyOnly: 1
   controls:
   - label: Front left leg
     performer: 1
@@ -1401,13 +1477,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DigiPhant.DigiPhantLocomotion
   enableLocomotion: 1
-  useHandGestures: 0
+  useHandGestures: 1
   crouch: {fileID: 1827226128182048838, guid: 469326c2f63cbde4a90ed0537de4fce1, type: 3}
   jumpHeight: 0.8
   travelRoot: {fileID: 2103336723}
   elephantAnimator: {fileID: 1659885051}
   animationMotionRoot: {fileID: 1659885050}
   followCamera: {fileID: 211509062}
+  useRearFollowCamera: 1
   followElephant: 1
   idle: {fileID: 1827226128182048838, guid: a4c010bd31ec7454c8cb9ead2b314f47, type: 3}
   walk: {fileID: 1827226128182048838, guid: 1115382eb233a2d4eaa9b4d0b79df46e, type: 3}
@@ -2796,6 +2873,40 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1785942771}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1987331041
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 557435874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 321cec5f77bb40a492be800d87f38e42, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  elephant: {fileID: 2103336723}
+  dummyMesh: {fileID: 4300000, guid: 4e54e366bb9de4d47a449ea5cb79cc0d, type: 2}
+  dummyMaterials:
+  - {fileID: 2100000, guid: d1073977b015f44219a9b773a3f96282, type: 2}
+  - {fileID: 2100000, guid: 76fb6d0ca6c574642858a6af62170070, type: 2}
+  - {fileID: 2100000, guid: 89d8dc53fa75f42d8b7d3751d7176283, type: 2}
+  - {fileID: 2100000, guid: 5c7c77c0cca5c42efbb80ae43d3186c6, type: 2}
+  posts:
+  - {x: -1.5, y: 0, z: 5}
+  - {x: 2, y: 0, z: 8}
+  - {x: -1.5, y: 0, z: 11.5}
+  - {x: 5.5, y: 0, z: 11.2}
+  - {x: 6, y: 0, z: 3.5}
+  checkpoints:
+  - {x: 1, y: 0, z: 5}
+  - {x: -0.6, y: 0, z: 8}
+  - {x: 1.2, y: 0, z: 11.5}
+  - {x: 5.5, y: 0, z: 8.5}
+  - {x: 8.5, y: 0, z: 3.5}
+  - {x: 8.5, y: 0.65, z: 0}
+  - {x: 8.5, y: 0, z: -3.5}
+  hasJumpPlatform: 1
 --- !u!1 &2103336722
 GameObject:
   m_ObjectHideFlags: 0

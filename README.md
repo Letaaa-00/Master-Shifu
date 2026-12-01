@@ -40,6 +40,7 @@ curl -fL https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gest
 | 张掌或握拳，同时向自己的左边或右边转头 | 按转头幅度向同一侧转向 |
 | 只伸食指朝上 | 跳一次。手势释放后可再跳 |
 | 只伸食指朝下 | 播放 `lay` 下蹲，松开回到站姿 |
+| 右手比 V（食指和中指伸开） | 左前脚向前踢一次，松开后可再踢 |
 | 其它手势或手离开画面 | 停止移动 |
 
 头朝正前方时沿直线行进。方向以 P1 自己的左右为准。转向由鼻尖相对双眼的位置估计，脸部关键点不可见时回到直行。
@@ -61,3 +62,16 @@ Gesture Recognizer 复用同一张相机帧，使用姿态追踪的 P1 右腕定
 
 用菜单 **DigiPhant > Kung Fu** 切换两套配色、切换机位或重新生成。
 说明见 [Assets/StudentWork/KungFuDojo/README.md](Assets/StudentWork/KungFuDojo/README.md)。
+
+### 初级山门试炼
+
+恢复上文的 Elephant 资源、Python 环境及手势模型后，在 Unity 6000.6.10f1 打开
+`Assets/StudentWork/Scenes/DigiPhant_KungFu.unity` 并按 **Play**。
+场景默认使用单人上半身摄像头、P1 右手驾驶和后上方跟随镜头。
+
+1. **木人桩**：沿七个依次点亮的路标绕过五根木人桩。到跳台前向上指，跳到木台上。
+   松开手势后再向上指一次，跳回地面。
+2. **浪子踢球**：沿金色光带抵达下一道光圈，依次面对三个巨型蒙面木偶和一颗巨型练功球。
+   右手比 V 踢走当前目标，清除四个目标后完成试炼。
+
+**Return to starting position** 会重置大象和两关进度。

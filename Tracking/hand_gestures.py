@@ -62,6 +62,8 @@ def hand_command(result, wrist, shoulder_width, aspect, turn=0.0):
         dx, dy = tip[0] - base[0], tip[1] - base[1]
         if abs(dy) >= .65 * palm and abs(dy) > 1.35 * abs(dx):
             return dict(action='jump' if dy < 0 else 'crouch', turn=0)
+    if category == 'Victory':
+        return dict(action='kick', turn=0)
     if category in ('Open_Palm', 'Closed_Fist'):
         return dict(action='forward' if category == 'Open_Palm' else 'backward', turn=turn)
     return None
