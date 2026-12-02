@@ -201,7 +201,9 @@ namespace DigiPhant
             if (handMode)
             {
                 var hand = controller.ReadHand(now);
-                string gesture = hand?.action;
+                bool teamDriving = controller.performerCount == 3;
+                string travelGesture = hand?.action;
+                string gesture = teamDriving ? hand?.special : travelGesture;
                 if (gesture == "jump" && kickTime >= KickDuration)
                 {
                     if (jumpTime >= JumpDuration && now - lastJumpSignal > .25f)
@@ -228,9 +230,11 @@ namespace DigiPhant
                     lastKickSignal = now;
                 }
                 crouching = gesture == "crouch";
-                desiredForward = gesture == "forward" ? runThreshold : gesture == "backward" ? -.8f : 0;
-                valid = desiredForward != 0 && !crouching;
-                desiredTurn = valid ? Mathf.Clamp(hand.turn, -1, 1) : 0;
+                desiredForward = travelGesture == "forward" ? runThreshold : travelGesture == "backward" ? -.8f : 0;
+                desiredTurn = hand != null && (teamDriving || desiredForward != 0) ? Mathf.Clamp(hand.turn, -1, 1) : 0;
+                valid = !crouching && (desiredForward != 0 || desiredTurn != 0);
+                // Losing P2's command stops travel even while P1 continues to steer.
+                if (teamDriving && desiredForward == 0) throttle = 0;
             }
             else if (controller.inputMode == InputMode.Camera)
             {
@@ -436,14 +440,22 @@ namespace DigiPhant
             }
             else
             {
-                bool handDriving = GUILayout.Toggle(useHandGestures, "P1 right-hand driving");
+                bool teamDriving = controller.performerCount == 3;
+                bool handDriving = GUILayout.Toggle(useHandGestures, teamDriving ? "Three-person gesture driving" : "P1 right-hand driving");
                 if (handDriving != useHandGestures) { useHandGestures = handDriving; StopMotion(); }
                 if (useHandGestures)
                 {
-                    string gesture = controller.ReadHand(Time.realtimeSinceStartup)?.action ?? "None";
+                    var command = controller.ReadHand(Time.realtimeSinceStartup);
+                    string gesture = string.IsNullOrEmpty(command?.action) ? "Idle" : command.action;
                     string detail = controller.HandModelAvailable ? "P1 gesture: " + gesture
                         : "Gesture model unavailable or camera is connecting";
-                    GUILayout.Label(detail + "\nOpen palm / fist: walk / reverse. Turn your head to steer. Point up / down: jump / crouch. V sign: kick.", label, GUILayout.Width(width));
+                    if (teamDriving)
+                    {
+                        string special = string.IsNullOrEmpty(command?.special) ? "Idle" : command.special;
+                        GUILayout.Label("P1 (left): turn your head to steer.\nP2 (middle): raise your left hand to walk or your right hand to reverse.\nP3 (right): raise both hands to jump or kick with either leg. Keep your feet in view.\nTravel: " + gesture + " · Action: " + special, label, GUILayout.Width(width));
+                    }
+                    else
+                        GUILayout.Label(detail + "\nOpen palm / fist: walk / reverse. Turn your head to steer. Point up / down: jump / crouch. V sign: kick.", label, GUILayout.Width(width));
                 }
                 else GUILayout.Label("Speed and steering use the movement mappings in the Inspector.", label, GUILayout.Width(width));
             }

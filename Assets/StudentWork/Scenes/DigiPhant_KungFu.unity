@@ -1336,8 +1336,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DigiPhant.DigiPhantController
   inputMode: 1
-  performerCount: 1
-  upperBodyOnly: 1
+  performerCount: 3
+  upperBodyOnly: 0
   controls:
   - label: Front left leg
     performer: 1

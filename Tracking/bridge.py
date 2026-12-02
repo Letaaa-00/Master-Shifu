@@ -93,6 +93,59 @@ class PerformerTracker:
         return result
 
 
+def command_for_pilot(result, pilot, aspect, turn=0.0):
+    shoulder_width = math.hypot((pilot[11].x - pilot[12].x) * aspect, pilot[11].y - pilot[12].y)
+    return hand_command(result, pilot[16], shoulder_width, aspect, turn)
+
+
+def visible(pose, indices):
+    return all(min(pose[i].visibility, pose[i].presence) >= .5 for i in indices)
+
+
+def raised_hands(pose, aspect):
+    if not visible(pose, (11, 12)):
+        return None, None
+    left, right = pose[11], pose[12]
+    margin = .15 * max(math.hypot((left.x - right.x) * aspect, left.y - right.y), .03)
+    return tuple(
+        pose[wrist].y < shoulder.y - margin if visible(pose, (wrist,)) else None
+        for shoulder, wrist in ((left, 15), (right, 16))
+    )
+
+
+def is_kicking(pose, aspect):
+    if not visible(pose, (11, 12, 23, 24, 27, 28)):
+        return False
+    torso = abs((pose[23].y + pose[24].y - pose[11].y - pose[12].y) / 2)
+    if torso < .03:
+        return False
+    for hip, ankle, other_ankle in ((23, 27, 28), (24, 28, 27)):
+        foot, pelvis = pose[ankle], pose[hip]
+        reach = math.hypot((foot.x - pelvis.x) * aspect, foot.z - pelvis.z)
+        if pose[other_ankle].y - foot.y > .45 * torso and reach > .5 * torso:
+            return True
+    return False
+
+
+def team_command(pilots, aspect):
+    """Keep steering, travel, and special actions independent across the three roles."""
+    travel_action = special_action = ''
+    if 2 in pilots:
+        left, right = raised_hands(pilots[2], aspect)
+        if left is True and right is False:
+            travel_action = 'forward'
+        elif right is True and left is False:
+            travel_action = 'backward'
+    if 3 in pilots:
+        left, right = raised_hands(pilots[3], aspect)
+        if left and right:
+            special_action = 'jump'
+        elif is_kicking(pilots[3], aspect):
+            special_action = 'kick'
+    turn = head_steering(pilots[1], aspect) if 1 in pilots else 0.0
+    return dict(action=travel_action, special=special_action, turn=turn)
+
+
 def requested_count(data):
     """Validate Unity's local count request without changing tracking on bad input."""
     try:
@@ -233,13 +286,18 @@ def main():
                 packet = {'version': 1, 'performerCount': args.people, 'upperBodyOnly': args.upper_body_only, 'people': [dict(slot=slot, values=observations[i][1], confidence=observations[i][2])
                                                  for slot, i in assignments.items()]}
                 h, w = frame.shape[:2]
-                packet['handAvailable'] = recognizer is not None
-                if use_gestures and recognizer is not None and 1 in assignments:
-                    pilot = observations[assignments[1]][3]
+                packet['handAvailable'] = args.people == 3 or recognizer is not None
+                if use_gestures and assignments:
                     aspect = w / h
-                    shoulder_width = math.hypot((pilot[11].x - pilot[12].x) * aspect, pilot[11].y - pilot[12].y)
-                    packet['hand'] = hand_command(recognizer.recognize_for_video(image, timestamp),
-                                                  pilot[16], shoulder_width, aspect, head_steering(pilot, aspect))
+                    if args.people == 3:
+                        packet['teamDriving'] = True
+                        packet['hand'] = team_command(
+                            {slot: observations[index][3] for slot, index in assignments.items()},
+                            aspect)
+                    elif recognizer is not None and 1 in assignments:
+                        pilot = observations[assignments[1]][3]
+                        packet['hand'] = command_for_pilot(
+                            recognizer.recognize_for_video(image, timestamp), pilot, aspect, head_steering(pilot, aspect))
                 sender.sendto(json.dumps(packet, allow_nan=False).encode(), ('127.0.0.1', args.port))
                 # Draw every detection, even while waiting for the full group or
                 # rejecting an ambiguous identity. Only assigned bodies drive Unity.

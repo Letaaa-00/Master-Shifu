@@ -19,6 +19,7 @@ namespace DigiPhant
     [Serializable] public class HandCommand
     {
         public string action;
+        public string special;
         public float turn;
     }
     [Serializable] public class PoseFrame
@@ -28,6 +29,7 @@ namespace DigiPhant
         public bool upperBodyOnly;
         public PerformerFrame[] people;
         public bool handAvailable;
+        public bool teamDriving;
         public HandCommand hand;
     }
     [Serializable] public class BoneControl
@@ -202,8 +204,21 @@ namespace DigiPhant
                 { values[i, k] = Mathf.Clamp(p.values[k], -3, 3); confidence[i, k] = p.confidence[k]; }
             }
             HandModelAvailable = frame.handAvailable;
-            latestHand = frame.handAvailable && slots.Contains(1) && frame.hand != null && Finite(frame.hand.turn)
-                ? frame.hand : null;
+            latestHand = null;
+            if (frame.handAvailable && frame.hand != null && Finite(frame.hand.turn))
+            {
+                if (performerCount == 3 && frame.teamDriving)
+                {
+                    latestHand = new HandCommand
+                    {
+                        turn = slots.Contains(1) ? frame.hand.turn : 0,
+                        action = slots.Contains(2) ? frame.hand.action : null,
+                        special = slots.Contains(3) ? frame.hand.special : null
+                    };
+                }
+                else if (performerCount != 3 && slots.Contains(1))
+                    latestHand = frame.hand;
+            }
             lastHandFrame = now;
             ReceivedFrames++;
             return true;
