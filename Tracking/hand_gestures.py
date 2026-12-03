@@ -76,29 +76,10 @@ def hand_command(result, wrist, shoulder_width, aspect, turn=0.0):
     return None
 
 
-def crossed_arms(pose):
-    left_shoulder, right_shoulder, left_elbow, right_elbow, left_wrist, right_wrist = (
-        pose[i] for i in (11, 12, 13, 14, 15, 16))
-    if any(min(p.visibility, p.presence) < .28 for p in
-           (left_shoulder, right_shoulder, left_elbow, right_elbow, left_wrist, right_wrist)):
-        return False
-    width = left_shoulder.x - right_shoulder.x
-    if abs(width) < .035:
-        return False
-    center = (left_shoulder.x + right_shoulder.x) / 2
-    return (
-        (left_wrist.x - center) / width < -.035
-        and (right_wrist.x - center) / width > .035
-        and (left_elbow.x - center) / width > -.12
-        and (right_elbow.x - center) / width < .12
-        and left_wrist.y < left_elbow.y
-        and right_wrist.y < right_elbow.y
-    )
-
-
 def zone_gesture(result, aspect, drive):
     """Classify visible hands in one player's crop using shape and model votes."""
     candidates = []
+    fist_wrists = []
     for landmarks, categories in zip(result.hand_landmarks, result.gestures):
         points = [(p.x * aspect, p.y) for p in landmarks]
         wrist = points[0]
@@ -115,11 +96,17 @@ def zone_gesture(result, aspect, drive):
         top = categories[0] if categories else None
         label = top.category_name if top and top.score >= .38 else ''
         action = ''
+        palm_open = label == 'Open_Palm' or (label != 'Closed_Fist' and sum(extended) >= 3)
+        fist_closed = not palm_open and (sum(curled) == 4 or label == 'Closed_Fist')
         if drive:
-            if sum(extended) >= 3 or label == 'Open_Palm':
+            if palm_open:
                 action = 'forward'
-            elif sum(curled) == 4 or label == 'Closed_Fist':
+            elif fist_closed:
                 action = 'backward'
+        elif fist_closed and (label == 'Closed_Fist' or (not extended[0] and label != 'Pointing_Up')):
+            if any(math.dist(wrist, other) >= .035 for other in fist_wrists):
+                return 'kick'
+            fist_wrists.append(wrist)
         elif (extended[0] and sum(curled[1:]) >= 2) or label == 'Pointing_Up':
             base, tip = points[5], points[8]
             dx, dy = tip[0] - base[0], tip[1] - base[1]
@@ -163,3 +150,43 @@ def superman_pose(pose, aspect):
         if not (wrist_up or clipped_hand):
             return False
     return True
+
+
+def martial_salute(pose, aspect):
+    """Find a fist-and-palm salute by where the hands meet, not the wrists."""
+    left, right, left_elbow, right_elbow, left_wrist, right_wrist = (
+        pose[i] for i in (11, 12, 13, 14, 15, 16))
+    def visible(joint):
+        return min(joint.visibility, joint.presence) >= .24
+
+    if not all(visible(joint) for joint in (left, right, left_wrist, right_wrist)):
+        return False
+    width = math.hypot((left.x - right.x) * aspect, left.y - right.y)
+    if width < .045:
+        return False
+
+    chest_x, chest_y = (left.x + right.x) / 2, (left.y + right.y) / 2
+    hands_x, hands_y = (left_wrist.x + right_wrist.x) / 2, (left_wrist.y + right_wrist.y) / 2
+    if abs(hands_x - chest_x) * aspect > .43 * width or not -.23 * width <= hands_y - chest_y <= .66 * width:
+        return False
+    wrist_gap = math.hypot((left_wrist.x - right_wrist.x) * aspect, left_wrist.y - right_wrist.y)
+    if wrist_gap > .87 * width:
+        return False
+
+    # The pose model tracks the index-finger area even when touching hands
+    # merge into one detection in Gesture Recognizer.
+    left_hand, right_hand = pose[19], pose[20]
+    if visible(left_hand) and visible(right_hand):
+        hand_gap = math.hypot((left_hand.x - right_hand.x) * aspect, left_hand.y - right_hand.y)
+        if hand_gap <= min(.26 * width, .85 * wrist_gap):
+            return True
+        if hand_gap > .42 * width:
+            return False
+
+    # If a finger landmark is occluded, look for both forearms pointing inward.
+    return all(
+        visible(elbow) and
+        abs(elbow.x - chest_x) * aspect >= abs(wrist.x - chest_x) * aspect + .10 * width and
+        abs(elbow.y - wrist.y) <= .48 * width
+        for elbow, wrist in ((left_elbow, left_wrist), (right_elbow, right_wrist))
+    ) and wrist_gap < .72 * width

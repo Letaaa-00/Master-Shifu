@@ -1531,6 +1531,7 @@ MonoBehaviour:
   useRearFollowCamera: 1
   playCameraIntro: 1
   introMartialArts: {fileID: 1827226128182048838, guid: cd340fbba64fd9844aa93c78716b7f6d, type: 3}
+  finaleSalute: {fileID: 1827226128182048838, guid: 12dabfbad51df844d82a88638d46da61, type: 3}
   followElephant: 1
   idle: {fileID: 1827226128182048838, guid: a4c010bd31ec7454c8cb9ead2b314f47, type: 3}
   walk: {fileID: 1827226128182048838, guid: 1115382eb233a2d4eaa9b4d0b79df46e, type: 3}

@@ -21,6 +21,7 @@ namespace DigiPhant
         public string action;
         public string special;
         public bool fly;
+        public bool salute;
         public float turn;
     }
     [Serializable] public class PoseFrame
@@ -375,7 +376,15 @@ namespace DigiPhant
         {
             if (!showControls) return;
             var locomotion = GetComponent<DigiPhantLocomotion>();
-            if (locomotion && locomotion.Finale && locomotion.Finale.HasLanded) return;
+            if (locomotion && locomotion.Finale && locomotion.Finale.HasLanded)
+            {
+                if (locomotion.Finale.WaitingForSalute)
+                {
+                    float previewWidth = Mathf.Min(360, Screen.width * .3f);
+                    GetComponent<DigiPhantCameraPreview>()?.DrawCameraOnly(new Rect(14, 14, previewWidth, previewWidth * .64f));
+                }
+                return;
+            }
             float reveal = locomotion && locomotion.CameraIntroActive ? locomotion.CameraIntroReveal : 1;
             if (reveal <= 0) return;
             if (playerCameraOnly)

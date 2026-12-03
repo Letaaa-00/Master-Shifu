@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import unittest
 
-from hand_gestures import crossed_arms, hand_command, head_steering, zone_gesture
+from hand_gestures import hand_command, head_steering, martial_salute, zone_gesture
 
 
 def point(x, y):
@@ -81,10 +81,23 @@ class HandCommandTests(unittest.TestCase):
         self.hand[8] = point(.5, .67)
         self.assertEqual(zone_gesture(result("None", self.hand), 1, False), "crouch")
 
-    def test_crossed_forearms_trigger_only_with_both_wrists_crossed(self):
-        pose = [self.wrist] * 17
-        pose[11:17] = [point(.57, .40), point(.43, .40), point(.58, .57),
-                       point(.42, .57), point(.43, .45), point(.57, .45)]
-        self.assertTrue(crossed_arms(pose))
-        pose[15] = point(.59, .45)
-        self.assertFalse(crossed_arms(pose))
+    def test_blue_zone_requires_two_distinct_fists_to_kick(self):
+        first = self.hand
+        second = [point(p.x + .2, p.y) for p in first]
+        fist = SimpleNamespace(category_name="Closed_Fist", score=.9)
+        self.assertEqual(zone_gesture(result("Closed_Fist", first), 1, False), "")
+        duplicate = SimpleNamespace(hand_landmarks=[first, first], gestures=[[fist], [fist]])
+        self.assertEqual(zone_gesture(duplicate, 1, False), "")
+        pair = SimpleNamespace(hand_landmarks=[first, second], gestures=[[fist], [fist]])
+        self.assertEqual(zone_gesture(pair, 1, False), "kick")
+
+
+    def test_martial_salute_uses_touching_hands_with_separated_wrists(self):
+        pose = [self.wrist] * 21
+        for i, xy in {11: (.692, .438), 12: (.292, .441), 13: (.847, .555),
+                      14: (.108, .544), 15: (.548, .482), 16: (.322, .494),
+                      19: (.453, .460), 20: (.425, .488)}.items():
+            pose[i] = point(*xy)
+        self.assertTrue(martial_salute(pose, 422 / 473))
+        pose[20] = point(.25, .49)
+        self.assertFalse(martial_salute(pose, 422 / 473))

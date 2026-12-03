@@ -51,6 +51,7 @@ namespace DigiPhant
         [SerializeField] bool useRearFollowCamera;
         [SerializeField] bool playCameraIntro;
         [SerializeField] AnimationClip introMartialArts;
+        [SerializeField] AnimationClip finaleSalute;
         const float OpeningTitleSeconds = 2.55f;
         const float IntroShotSeconds = 3.8f;
         const float IntroRevealSeconds = .7f;
@@ -170,7 +171,7 @@ namespace DigiPhant
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
             clips = new[] { idle, walk, run, backward, turnLeft, turnRight, walkLeft ? walkLeft : walk,
                 walkRight ? walkRight : walk, runLeft ? runLeft : run, runRight ? runRight : run, run, crouch ? crouch : idle,
-                introMartialArts ? introMartialArts : idle };
+                introMartialArts ? introMartialArts : idle, finaleSalute ? finaleSalute : idle };
             mixer = AnimationMixerPlayable.Create(graph, clips.Length);
             playables = new AnimationClipPlayable[clips.Length];
             for (int i = 0; i < clips.Length; i++)
@@ -231,6 +232,20 @@ namespace DigiPhant
             if (Finale && Finale.HasLanded)
             {
                 if (followCamera) Finale.UpdateCamera(followCamera, now);
+                Finale.PollSalute(now, controller.ReadHand(now)?.salute == true);
+                float progress = Finale.ReplyProgress(now);
+                if (finaleSalute && progress > 0)
+                {
+                    int salute = clips.Length - 1;
+                    float weight = Mathf.SmoothStep(0, 1, progress / .12f)
+                        * (1 - Mathf.SmoothStep(0, 1, (progress - .82f) / .18f));
+                    mixer.SetInputWeight(0, 1 - weight);
+                    mixer.SetInputWeight(salute, weight);
+                    playables[salute].SetTime(progress * Mathf.Max(0, finaleSalute.length - .01f));
+                    graph.Evaluate(0);
+                    animationMotionRoot.localPosition = motionPosition;
+                    animationMotionRoot.localRotation = motionRotation;
+                }
                 return true;
             }
             if (CameraIntroActive)
@@ -243,7 +258,7 @@ namespace DigiPhant
                     float progress = Mathf.Clamp01((IntroElapsed - flourishStart) / flourishLength);
                     float weight = Mathf.SmoothStep(0, 1, progress / .13f)
                         * (1 - Mathf.SmoothStep(0, 1, (progress - .83f) / .17f));
-                    int flourish = clips.Length - 1;
+                    int flourish = clips.Length - 2;
                     mixer.SetInputWeight(0, 1 - weight);
                     mixer.SetInputWeight(flourish, weight);
                     playables[flourish].SetTime(progress * Mathf.Max(0, introMartialArts.length - .01f));
@@ -661,7 +676,7 @@ namespace DigiPhant
                     {
                         var team = controller.ReadHand(Time.realtimeSinceStartup);
                         detail = $"Green: {team?.action ?? ""} | Blue: {team?.special ?? ""} | Orange: {team?.turn ?? 0:+0.00;-0.00;0.00}";
-                        GUILayout.Label(detail + "\nGreen: palm / fist. Blue: point up / down or cross arms. Orange: aim open palm. All: raise both arms to fly.", label, GUILayout.Width(width));
+                        GUILayout.Label(detail + "\nGreen: palm / fist. Blue: point up / down or make two fists. Orange: aim open palm. All: raise both arms to fly.", label, GUILayout.Width(width));
                     }
                     else GUILayout.Label(detail + "\nOpen palm / fist: walk / reverse. Turn your head to steer. Point up / down: jump / crouch. V sign: kick.", label, GUILayout.Width(width));
                 }

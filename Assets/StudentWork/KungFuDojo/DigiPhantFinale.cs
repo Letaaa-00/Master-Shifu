@@ -49,8 +49,24 @@ namespace DigiPhant
 
         const float FirstLine = .8f;
         const float SecondLine = 4.2f;
-        const float FadeStart = 7.6f;
-        const float EndCard = 8.8f;
+        const float SalutePrompt = 7.6f;
+        const float SaluteHold = .45f;
+        public const float ReplyLength = 1.55f;
+        const float FadeLength = 1.2f;
+        float saluteSince = float.PositiveInfinity;
+        float replyStartedAt = float.PositiveInfinity;
+        public bool WaitingForSalute => HasLanded && Time.realtimeSinceStartup >= arrivedAt + SalutePrompt
+            && float.IsPositiveInfinity(replyStartedAt);
+
+        public void PollSalute(float now, bool detected)
+        {
+            if (now < arrivedAt + SalutePrompt || !float.IsPositiveInfinity(replyStartedAt)) return;
+            if (!detected) saluteSince = float.PositiveInfinity;
+            else if (float.IsPositiveInfinity(saluteSince)) saluteSince = now;
+            else if (now - saluteSince >= SaluteHold) replyStartedAt = now;
+        }
+
+        public float ReplyProgress(float now) => Mathf.Clamp01((now - replyStartedAt) / ReplyLength);
 
         Vector3 departure;
         Vector3 previousCameraPosition;
@@ -89,6 +105,7 @@ namespace DigiPhant
             enRoute = false;
             HasLanded = true;
             arrivedAt = now;
+            saluteSince = replyStartedAt = float.PositiveInfinity;
             previousCameraPosition = camera.transform.position;
             previousCameraRotation = camera.transform.rotation;
             var hud = transform.Find("Mountain Gate Trial HUD");
@@ -128,13 +145,14 @@ namespace DigiPhant
         {
             if (!HasLanded || Event.current.type != EventType.Repaint) return;
             float elapsed = Time.realtimeSinceStartup - arrivedAt;
+            float replyElapsed = Time.realtimeSinceStartup - replyStartedAt;
             int depth = GUI.depth;
             Color color = GUI.color;
             GUI.depth = -900;
             float width = Screen.width;
             float height = Screen.height;
             float textScale = Mathf.Clamp(height / 720f, .75f, 2f);
-            if (elapsed >= EndCard)
+            if (replyElapsed >= ReplyLength + FadeLength)
             {
                 GUI.color = Color.black;
                 GUI.DrawTexture(new Rect(0, 0, width, height), Texture2D.whiteTexture);
@@ -146,9 +164,9 @@ namespace DigiPhant
                 };
                 GUI.Label(new Rect(0, 0, width, height), "To Be Continued", end);
             }
-            else if (elapsed >= FadeStart)
+            else if (replyElapsed >= ReplyLength)
             {
-                GUI.color = new Color(0, 0, 0, Mathf.InverseLerp(FadeStart, EndCard, elapsed));
+                GUI.color = new Color(0, 0, 0, Mathf.InverseLerp(ReplyLength, ReplyLength + FadeLength, replyElapsed));
                 GUI.DrawTexture(new Rect(0, 0, width, height), Texture2D.whiteTexture);
             }
             else if (elapsed >= FirstLine)
@@ -168,8 +186,12 @@ namespace DigiPhant
                     font = dialogueFont, fontSize = Mathf.RoundToInt(28 * textScale), wordWrap = true,
                     normal = { textColor = Color.white }
                 };
-                GUI.Label(new Rect(panel.x + 18, panel.y + 9, panel.width - 36, 30 * textScale), "Master Shifu", speaker);
-                string words = elapsed < SecondLine
+                bool prompt = elapsed >= SalutePrompt;
+                GUI.Label(new Rect(panel.x + 18, panel.y + 9, panel.width - 36, 30 * textScale),
+                    prompt ? "Final salute" : "Master Shifu", speaker);
+                string words = prompt
+                    ? (replyElapsed >= 0 ? "The Elephant Master returns the salute." : "P2: Bring your fist and palm together at chest height.")
+                    : elapsed < SecondLine
                     ? "You have completed your trials. You are a true martial arts elephant now."
                     : "Your training is complete. Go forth and begin your journey.";
                 GUI.Label(new Rect(panel.x + 18, panel.y + 38 * textScale, panel.width - 36, panel.height - 39 * textScale), words, line);

@@ -9,7 +9,7 @@ from pathlib import Path
 import socket
 import time
 
-from hand_gestures import crossed_arms, hand_command, head_steering, palm_direction, superman_pose, zone_gesture
+from hand_gestures import hand_command, head_steering, martial_salute, palm_direction, superman_pose, zone_gesture
 
 TRACKING_DIR = Path(__file__).resolve().parent.parent / 'DigiPhantStarter' / 'Tracking'
 
@@ -187,6 +187,7 @@ def main():
     previous_timestamp = -1
     last_preview = 0.0
     last_superman = {}
+    last_salute = -1000
     last_drive, last_special = ("", -1), ("", -1)
     print('Stand side by side, all visible. IDs start left-to-right in the unmirrored preview.')
     print('R: reset identities (then recalibrate in Unity). Q: quit.')
@@ -229,6 +230,7 @@ def main():
                     if count is not None and count != args.people:
                         last_drive, last_special = ("", -1), ("", -1)
                         last_superman = {}
+                        last_salute = -1000
                         args.people = count
                         tracker = PerformerTracker(count)
                         print(f'Unity selected {count} people. Reassigning; set neutral pose in Unity.')
@@ -275,8 +277,7 @@ def main():
                             packet['hand'] = dict(action='', special='', turn=0.0, fly=len(ready) == 3)
                         else:
                             drive = recognize_zone(1)
-                            blue = observations[assignments[2]][3] if 2 in assignments else None
-                            special = 'kick' if blue is not None and crossed_arms(blue) else recognize_zone(2)
+                            special = recognize_zone(2)
                             if drive:
                                 last_drive = drive, timestamp
                             elif timestamp - last_drive[1] < 140:
@@ -288,6 +289,10 @@ def main():
                             turn = recognize_zone(3)
                             packet['hand'] = dict(action=drive or ('forward' if turn is not None else ''),
                                                   special=special, turn=turn or 0.0, fly=False)
+                        salute = 2 in assignments and martial_salute(observations[assignments[2]][3], aspect)
+                        if salute:
+                            last_salute = timestamp
+                        packet['hand']['salute'] = timestamp - last_salute <= 180
                     elif 1 in assignments:
                         pilot = observations[assignments[1]][3]
                         width = math.hypot((pilot[11].x - pilot[12].x) * aspect, pilot[11].y - pilot[12].y)
