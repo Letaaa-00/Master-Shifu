@@ -51,12 +51,14 @@ namespace DigiPhant
         [SerializeField] bool useRearFollowCamera;
         [SerializeField] bool playCameraIntro;
         [SerializeField] AnimationClip introMartialArts;
+        const float OpeningTitleSeconds = 2.55f;
         const float IntroShotSeconds = 3.8f;
         const float IntroRevealSeconds = .7f;
         static readonly Vector3 RearCameraOffset = new Vector3(0, 6.5f, -9.5f);
         static readonly Vector3 RearCameraAim = new Vector3(0, 1f, 3f);
         float introStartedAt = float.NegativeInfinity;
-        float IntroElapsed => Time.realtimeSinceStartup - introStartedAt;
+        float OpeningTitleElapsed => Time.realtimeSinceStartup - introStartedAt;
+        float IntroElapsed => OpeningTitleElapsed - (Finale ? OpeningTitleSeconds : 0);
         public bool CameraIntroActive => IntroElapsed < IntroShotSeconds + IntroRevealSeconds;
         public float CameraIntroReveal => Mathf.SmoothStep(0, 1, (IntroElapsed - IntroShotSeconds) / IntroRevealSeconds);
         public bool followElephant = true;
@@ -114,6 +116,7 @@ namespace DigiPhant
         BoneControl kickLeg;
 
         WoodenDummyTrial woodenDummyTrial;
+        public DigiPhantFinale Finale { get; private set; }
         bool guidedJump;
         float groundHeight;
         Vector3 guidedJumpOrigin, guidedJumpTarget;
@@ -122,6 +125,7 @@ namespace DigiPhant
         {
             controller = GetComponent<DigiPhantController>();
             woodenDummyTrial = GetComponent<WoodenDummyTrial>();
+            Finale = GetComponent<DigiPhantFinale>();
             if (playCameraIntro && Application.isPlaying && !Application.isBatchMode &&
                 followElephant && useRearFollowCamera && followCamera)
                 introStartedAt = Time.realtimeSinceStartup;
@@ -224,6 +228,11 @@ namespace DigiPhant
         {
             if (!enableLocomotion) { StopAnimation(); return false; }
             if (!StartAnimation()) return false;
+            if (Finale && Finale.HasLanded)
+            {
+                if (followCamera) Finale.UpdateCamera(followCamera, now);
+                return true;
+            }
             if (CameraIntroActive)
             {
                 UpdateIntroCamera();
@@ -257,6 +266,7 @@ namespace DigiPhant
                 if (flightSignal && !flightHeld && flightTime >= FlightDuration)
                 {
                     flightTime = 0;
+                    if (Finale) Finale.BeginFlight(travelRoot.position);
                     jumpTime = JumpDuration;
                     kickTime = KickDuration;
                     guidedJump = false;
@@ -421,9 +431,27 @@ namespace DigiPhant
                     destination = woodenDummyTrial.ConstrainPlatform(travelRoot.position, destination, groundHeight);
                 }
             }
+            if (flying && Finale && Finale.GuideFlight(flightTime / FlightDuration, flightLift,
+                out Vector3 landingPosition, out Quaternion landingRotation))
+            {
+                destination = landingPosition;
+                travelRoot.rotation = landingRotation;
+                if (flightTime >= FlightDuration && followCamera)
+                {
+                    CurrentSpeed = throttle = turn = 0;
+                    CurrentAction = "Trial complete";
+                    groundHeight = destination.y;
+                    mixer.SetInputWeight(0, 1);
+                    for (int i = 1; i < clips.Length; i++) mixer.SetInputWeight(i, 0);
+                    graph.Evaluate(0);
+                    animationMotionRoot.localPosition = motionPosition;
+                    animationMotionRoot.localRotation = motionRotation;
+                    Finale.Land(followCamera, now);
+                }
+            }
             travelRoot.position = destination;
             UpdateCape(flying && flightTime < FlightDuration);
-            UpdateFollowCamera(destination, dt);
+            if (!Finale || !Finale.HasLanded) UpdateFollowCamera(destination, dt);
             return true;
         }
         void UpdateCape(bool flying)
@@ -531,9 +559,14 @@ namespace DigiPhant
             float height = Screen.height * .12f;
             float shift = height * CameraIntroReveal;
             int previousDepth = GUI.depth;
+            Color previousColor = GUI.color;
             GUI.depth = -1000;
-            GUI.DrawTexture(new Rect(0, -shift, Screen.width, height), Texture2D.blackTexture);
-            GUI.DrawTexture(new Rect(0, Screen.height - height + shift, Screen.width, height), Texture2D.blackTexture);
+            GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(0, -shift, Screen.width, height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, Screen.height - height + shift, Screen.width, height), Texture2D.whiteTexture);
+            GUI.color = previousColor;
+            if (Finale && OpeningTitleElapsed < OpeningTitleSeconds)
+                Finale.DrawOpeningTitle(1 - Mathf.SmoothStep(0, 1, (OpeningTitleElapsed - 1.95f) / .60f));
             GUI.depth = previousDepth;
         }
 
@@ -568,6 +601,7 @@ namespace DigiPhant
                 followCamera.transform.position = cameraStart;
             controller.InvalidateCalibration();
             if (woodenDummyTrial) woodenDummyTrial.ResetTrial();
+            if (Finale) Finale.ResetFinale();
         }
         public void StopAnimation()
         {

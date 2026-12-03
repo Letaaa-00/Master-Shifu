@@ -375,6 +375,7 @@ namespace DigiPhant
         {
             if (!showControls) return;
             var locomotion = GetComponent<DigiPhantLocomotion>();
+            if (locomotion && locomotion.Finale && locomotion.Finale.HasLanded) return;
             float reveal = locomotion && locomotion.CameraIntroActive ? locomotion.CameraIntroReveal : 1;
             if (reveal <= 0) return;
             if (playerCameraOnly)
