@@ -19,6 +19,8 @@ namespace DigiPhant
     [Serializable] public class HandCommand
     {
         public string action;
+        public string special;
+        public bool fly;
         public float turn;
     }
     [Serializable] public class PoseFrame
@@ -59,6 +61,7 @@ namespace DigiPhant
         [Range(0, 1)] public float minimumConfidence = .5f;
         [Min(.1f)] public float trackingTimeout = .5f;
         public bool showControls = true;
+        [SerializeField] bool playerCameraOnly;
         public bool showCameraPreview = true;
         public string Status { get; private set; } = "Test sliders ready";
         public bool HandModelAvailable { get; private set; }
@@ -202,7 +205,8 @@ namespace DigiPhant
                 { values[i, k] = Mathf.Clamp(p.values[k], -3, 3); confidence[i, k] = p.confidence[k]; }
             }
             HandModelAvailable = frame.handAvailable;
-            latestHand = frame.handAvailable && slots.Contains(1) && frame.hand != null && Finite(frame.hand.turn)
+            latestHand = frame.handAvailable && frame.hand != null && Finite(frame.hand.turn)
+                && (performerCount == 3 || slots.Contains(1))
                 ? frame.hand : null;
             lastHandFrame = now;
             ReceivedFrames++;
@@ -324,6 +328,8 @@ namespace DigiPhant
             foreach (var pair in rest) if (pair.Key != null) pair.Key.localRotation = pair.Value;
             var locomotion = GetComponent<DigiPhantLocomotion>();
             bool animated = locomotion != null && locomotion.isActiveAndEnabled && locomotion.Evaluate(now, dt);
+            bool teamDriving = inputMode == InputMode.Camera && performerCount == 3 &&
+                locomotion != null && locomotion.useHandGestures && locomotion.enableLocomotion;
             foreach (var c in controls)
             {
                 float target = 0;
@@ -331,7 +337,7 @@ namespace DigiPhant
                 if (i >= 0 && i < performerCount && k >= 0 && k < 6)
                 {
                     if (inputMode == InputMode.TestSliders) target = c.testValue;
-                    else if (IsCalibrated && IsTracked(c.performer, now) && confidence[i, k] >= minimumConfidence)
+                    else if (!teamDriving && IsCalibrated && IsTracked(c.performer, now) && confidence[i, k] >= minimumConfidence)
                         target = values[i, k] - neutral[i, k];
                 }
                 target = Mathf.Clamp(target * c.sensitivity, -1, 1);
@@ -343,6 +349,10 @@ namespace DigiPhant
                         bone.localRotation *= Quaternion.AngleAxis(c.current * c.degrees * (animated ? c.locomotionWeight : 1), c.localAxis.normalized);
             }
         }
+        float ControlPanelWidth => performerCount == 3
+            ? Mathf.Min(570, Screen.width * .44f)
+            : Mathf.Min(350, Screen.width * .32f);
+
         void LateUpdate()
         {
             if (previousUpperBodyOnly != upperBodyOnly) SetUpperBodyOnly(upperBodyOnly);
@@ -354,7 +364,9 @@ namespace DigiPhant
             var stageCamera = Camera.main;
             if (stageCamera != null)
             {
-                float left = showControls ? (Mathf.Min(350, Screen.width * .32f) + 20) / Mathf.Max(1, Screen.width) : 0;
+                float left = showControls && !playerCameraOnly ? (ControlPanelWidth + 20) / Mathf.Max(1, Screen.width) : 0;
+                var locomotion = GetComponent<DigiPhantLocomotion>();
+                if (locomotion && locomotion.CameraIntroActive) left *= locomotion.CameraIntroReveal;
                 stageCamera.rect = new Rect(left, 0, 1 - left, 1);
             }
         }
@@ -362,7 +374,22 @@ namespace DigiPhant
         void OnGUI()
         {
             if (!showControls) return;
-            float width = Mathf.Min(350, Screen.width * .32f);
+            var locomotion = GetComponent<DigiPhantLocomotion>();
+            float reveal = locomotion && locomotion.CameraIntroActive ? locomotion.CameraIntroReveal : 1;
+            if (reveal <= 0) return;
+            if (playerCameraOnly)
+            {
+                const float margin = 14;
+                float overlayWidth = Mathf.Min(490, Screen.width * .36f);
+                float overlayHeight = Mathf.Min(overlayWidth * .75f, Screen.height * .32f);
+                float y = Screen.height - (overlayHeight + margin) * reveal;
+                GetComponent<DigiPhantCameraPreview>()?.DrawCameraOnly(
+                    new Rect(margin, y, overlayWidth, overlayHeight));
+                return;
+            }
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.Translate(new Vector3(-(ControlPanelWidth + 20) * (1 - reveal), 0, 0)) * GUI.matrix;
+            float width = ControlPanelWidth;
             GUI.DrawTexture(new Rect(0, 0, width + 20, Screen.height), Texture2D.blackTexture, ScaleMode.StretchToFill, false);
             var labelStyle = new GUIStyle(GUI.skin.label) { wordWrap = true };
             void Label(string text) => GUILayout.Label(text, labelStyle, GUILayout.Width(width - 32));
@@ -411,6 +438,7 @@ namespace DigiPhant
             Label("To adapt: stop Play, select DigiPhant Controls,\nthen edit Controls in the Inspector.");
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+            GUI.matrix = previousMatrix;
         }
     }
 }

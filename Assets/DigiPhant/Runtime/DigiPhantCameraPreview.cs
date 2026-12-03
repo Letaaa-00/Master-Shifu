@@ -155,11 +155,19 @@ namespace DigiPhant
             lastFrame = -1000;
         }
         void OnDisable() => StopPreview();
+        public void DrawCameraOnly(Rect area)
+        {
+            if (showPreview && HasLiveFrame)
+                GUI.DrawTexture(area, texture, ScaleMode.ScaleToFit);
+        }
+
         public void DrawInline(float width)
         {
             if (!showPreview) return;
             GUILayout.Label("CAMERA PREVIEW");
-            float height = Mathf.Min(width * .75f, Screen.height * .25f);
+            bool teamPreview = controller != null && controller.performerCount == 3;
+            float aspect = HasLiveFrame ? (float)texture.width / texture.height : 4f / 3f;
+            float height = Mathf.Min(width / aspect, Screen.height * (teamPreview ? .42f : .25f));
             Rect picture = GUILayoutUtility.GetRect(width, height, GUILayout.ExpandWidth(true));
             GUI.DrawTexture(picture, Texture2D.blackTexture, ScaleMode.StretchToFill, false);
             if (HasLiveFrame) GUI.DrawTexture(picture, texture, ScaleMode.ScaleToFit);

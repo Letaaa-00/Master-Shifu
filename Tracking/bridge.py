@@ -9,12 +9,23 @@ from pathlib import Path
 import socket
 import time
 
-from hand_gestures import hand_command, head_steering
+from hand_gestures import crossed_arms, hand_command, head_steering, palm_direction, superman_pose, zone_gesture
 
 TRACKING_DIR = Path(__file__).resolve().parent.parent / 'DigiPhantStarter' / 'Tracking'
 
 FEATURES = ('LeftHandHeight', 'RightHandHeight', 'LeftFootLift', 'RightFootLift', 'Lean', 'ArmSpread')
 MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task'
+
+
+def assign_zones(centers):
+    """Assign one detected body to each third of the unmirrored image."""
+    candidates = {1: [], 2: [], 3: []}
+    for index, (x, _) in enumerate(centers):
+        if 0 <= x < 1:
+            slot = int(x * 3) + 1
+            if abs(x - (slot - .5) / 3) <= 1 / 6 - .015:
+                candidates[slot].append(index)
+    return {slot: indices[0] for slot, indices in candidates.items() if len(indices) == 1}
 
 
 def extract_features(landmarks, upper_body_only=False):
@@ -175,6 +186,8 @@ def main():
     colors = [(100, 230, 100), (255, 180, 80), (100, 160, 255), (220, 100, 230)]
     previous_timestamp = -1
     last_preview = 0.0
+    last_superman = {}
+    last_drive, last_special = ("", -1), ("", -1)
     print('Stand side by side, all visible. IDs start left-to-right in the unmirrored preview.')
     print('R: reset identities (then recalibrate in Unity). Q: quit.')
     try:
@@ -186,7 +199,8 @@ def main():
                     recognizer = stack.enter_context(vision.GestureRecognizer.create_from_options(
                         vision.GestureRecognizerOptions(
                             base_options=python.BaseOptions(model_asset_path=str(args.gesture_model)),
-                            running_mode=vision.RunningMode.VIDEO, num_hands=4)))
+                            running_mode=vision.RunningMode.IMAGE, num_hands=3,
+                            min_hand_detection_confidence=.35, min_hand_presence_confidence=.35)))
                 except (RuntimeError, ValueError) as error:
                     print(f'Gesture model could not load: {error}', flush=True)
             else:
@@ -213,6 +227,8 @@ def main():
                             pass
                     count = requested_count(data) if address == ('127.0.0.1', args.port) else None
                     if count is not None and count != args.people:
+                        last_drive, last_special = ("", -1), ("", -1)
+                        last_superman = {}
                         args.people = count
                         tracker = PerformerTracker(count)
                         print(f'Unity selected {count} people. Reassigning; set neutral pose in Unity.')
@@ -227,19 +243,56 @@ def main():
                 observations = []
                 for landmarks in result.pose_landmarks:
                     center, values, confidence = extract_features(landmarks, args.upper_body_only)
-                    if confidence[4] >= .5:
+                    if confidence[4] >= (.30 if args.people == 3 else .5):
                         observations.append((center, values, confidence, landmarks))
-                assignments = tracker.assign([o[0] for o in observations])
+                centers = [o[0] for o in observations]
+                assignments = assign_zones(centers) if args.people == 3 else tracker.assign(centers)
                 packet = {'version': 1, 'performerCount': args.people, 'upperBodyOnly': args.upper_body_only, 'people': [dict(slot=slot, values=observations[i][1], confidence=observations[i][2])
                                                  for slot, i in assignments.items()]}
                 h, w = frame.shape[:2]
                 packet['handAvailable'] = recognizer is not None
-                if use_gestures and recognizer is not None and 1 in assignments:
-                    pilot = observations[assignments[1]][3]
+                if use_gestures and recognizer is not None:
                     aspect = w / h
-                    shoulder_width = math.hypot((pilot[11].x - pilot[12].x) * aspect, pilot[11].y - pilot[12].y)
-                    packet['hand'] = hand_command(recognizer.recognize_for_video(image, timestamp),
-                                                  pilot[16], shoulder_width, aspect, head_steering(pilot, aspect))
+                    if args.people == 3:
+                        def recognize_zone(slot):
+                            start, end = (slot - 1) * w // 3, slot * w // 3
+                            crop = rgb[:, start:end].copy()
+                            crop_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=crop)
+                            result = recognizer.recognize(crop_image)
+                            crop_aspect = (end - start) / h
+                            if slot == 3:
+                                return palm_direction(result, crop_aspect)
+                            return zone_gesture(result, crop_aspect, slot == 1)
+
+                        for slot, index in assignments.items():
+                            if superman_pose(observations[index][3], aspect):
+                                last_superman[slot] = timestamp
+                        ready = {slot for slot, seen in last_superman.items() if timestamp - seen <= 500}
+                        packet['supermanReady'] = sorted(ready)
+                        if ready:
+                            # A raised palm belongs to the team flight pose, not drive or steer.
+                            last_drive, last_special = ("", -1), ("", -1)
+                            packet['hand'] = dict(action='', special='', turn=0.0, fly=len(ready) == 3)
+                        else:
+                            drive = recognize_zone(1)
+                            blue = observations[assignments[2]][3] if 2 in assignments else None
+                            special = 'kick' if blue is not None and crossed_arms(blue) else recognize_zone(2)
+                            if drive:
+                                last_drive = drive, timestamp
+                            elif timestamp - last_drive[1] < 140:
+                                drive = last_drive[0]
+                            if special:
+                                last_special = special, timestamp
+                            elif timestamp - last_special[1] < 160:
+                                special = last_special[0]
+                            turn = recognize_zone(3)
+                            packet['hand'] = dict(action=drive or ('forward' if turn is not None else ''),
+                                                  special=special, turn=turn or 0.0, fly=False)
+                    elif 1 in assignments:
+                        pilot = observations[assignments[1]][3]
+                        width = math.hypot((pilot[11].x - pilot[12].x) * aspect, pilot[11].y - pilot[12].y)
+                        packet['hand'] = hand_command(recognizer.recognize(image), pilot[16], width,
+                                                      aspect, head_steering(pilot, aspect))
                 sender.sendto(json.dumps(packet, allow_nan=False).encode(), ('127.0.0.1', args.port))
                 # Draw every detection, even while waiting for the full group or
                 # rejecting an ambiguous identity. Only assigned bodies drive Unity.
@@ -272,9 +325,22 @@ def main():
                         cv2.putText(frame, label, anchor, cv2.FONT_HERSHEY_SIMPLEX, font_scale,
                                     color, thickness, cv2.LINE_AA)
                 message = f'{len(assignments)}/{args.people} assigned' if args.no_window else f'{len(assignments)}/{args.people} assigned | R: reassign | Q: quit'
-                if tracker.positions is None:
+                if args.people != 3 and tracker.positions is None:
                     message = f'Waiting for {args.people} visible people' if args.no_window else f'Stand side by side: waiting for {args.people} visible people | Q: quit'
                 cv2.putText(frame, message, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, .55, (255, 255, 255), 2)
+                if args.people == 3:
+                    for slot in (1, 2, 3):
+                        x = (slot - 1) * w // 3
+                        color = colors[slot - 1]
+                        if slot > 1:
+                            cv2.line(frame, (x, 0), (x, h - 1), color, thickness)
+                        label = ('P1 Drive', 'P2 Tricks', 'P3 Steer')[slot - 1]
+                        if slot in packet.get('supermanReady', ()):
+                            label = f'P{slot} READY'
+                        origin = (x + 8, max(54, round(h * .12)))
+                        scale = max(.5, h / 800)
+                        cv2.putText(frame, label, origin, cv2.FONT_HERSHEY_SIMPLEX, scale, (20, 20, 20), thickness + 2)
+                        cv2.putText(frame, label, origin, cv2.FONT_HERSHEY_SIMPLEX, scale, color, thickness)
                 now = time.monotonic()
                 if now - last_preview >= .1:
                     jpeg = encode_preview(frame, cv2)

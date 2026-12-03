@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import unittest
 
-from hand_gestures import hand_command, head_steering
+from hand_gestures import crossed_arms, hand_command, head_steering, zone_gesture
 
 
 def point(x, y):
@@ -64,3 +64,27 @@ class HandCommandTests(unittest.TestCase):
     def test_unassigned_hand_never_drives(self):
         other_wrist = point(.1, .1)
         self.assertIsNone(hand_command(result("Open_Palm", self.hand), other_wrist, .2, 1))
+
+
+    def test_zone_hand_geometry_overrides_low_classifier_confidence(self):
+        for base in (5, 9, 13, 17):
+            self.hand[base + 1] = point(.5, .40)
+            self.hand[base + 3] = point(.5, .34)
+        self.assertEqual(zone_gesture(result("None", self.hand), 1, True), "forward")
+        for base in (5, 9, 13, 17):
+            self.hand[base + 3] = point(.5, .44)
+        self.assertEqual(zone_gesture(result("None", self.hand), 1, True), "backward")
+        for base in (5, 9, 13, 17):
+            self.hand[base] = point(.5, .57)
+            self.hand[base + 1] = point(.5, .60)
+            self.hand[base + 3] = point(.5, .56)
+        self.hand[8] = point(.5, .67)
+        self.assertEqual(zone_gesture(result("None", self.hand), 1, False), "crouch")
+
+    def test_crossed_forearms_trigger_only_with_both_wrists_crossed(self):
+        pose = [self.wrist] * 17
+        pose[11:17] = [point(.57, .40), point(.43, .40), point(.58, .57),
+                       point(.42, .57), point(.43, .45), point(.57, .45)]
+        self.assertTrue(crossed_arms(pose))
+        pose[15] = point(.59, .45)
+        self.assertFalse(crossed_arms(pose))
