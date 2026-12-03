@@ -63,6 +63,12 @@ namespace MasterShifu.KungFuDojo
         [MenuItem("DigiPhant/Kung Fu/Mood/Crimson Dusk", priority = 121)]
         public static void MoodDusk() => SetMood(DojoMood.CrimsonDusk);
 
+        [MenuItem("DigiPhant/Kung Fu/Mood/Jianghu Mist (realistic)", priority = 122)]
+        public static void MoodJianghu() => SetMood(DojoMood.Jianghu);
+
+        [MenuItem("DigiPhant/Kung Fu/Mood/Jianghu Sunset (realistic)", priority = 123)]
+        public static void MoodJianghuSunset() => SetMood(DojoMood.JianghuSunset);
+
         [MenuItem("DigiPhant/Kung Fu/Camera/Low hero angle (shows the hall)", priority = 140)]
         public static void CameraHero() => FrameCamera(true);
 
@@ -115,6 +121,15 @@ namespace MasterShifu.KungFuDojo
             }
             EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
             SetMood(Enum.TryParse(Argument("-dojoMood"), out DojoMood final) ? final : DojoMood.JadeMorning);
+        }
+
+        /// <summary>Command-line helper: switch the kung fu scene to the mood named by -dojoMood and render it.</summary>
+        public static void PreviewMood()
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (!Enum.TryParse(Argument("-dojoMood"), out DojoMood mood)) mood = DojoMood.Jianghu;
+            SetMood(mood);
+            RenderPreviews(mood + "_");
         }
 
         public static void SetMood(DojoMood mood)
@@ -207,11 +222,13 @@ namespace MasterShifu.KungFuDojo
             EnsureFolder(Generated + "/Materials");
             Shader lit = Shader.Find("Universal Render Pipeline/Lit"), unlit = Shader.Find("Universal Render Pipeline/Unlit");
             if (!lit || !unlit) throw new InvalidOperationException("URP shaders were not found. This package needs the Universal Render Pipeline.");
+            Shader surface = palette.realistic ? JianghuAtmosphere.SurfaceShader() : null;
             var result = new Dictionary<string, Material>();
             foreach (var pair in palette.materials)
             {
                 MatSpec spec = pair.Value;
-                var material = LoadOrCreate(Generated + "/Materials/" + pair.Key + ".mat", spec.unlit ? unlit : lit);
+                bool natural = surface && spec.surface && !spec.unlit;
+                var material = LoadOrCreate(Generated + "/Materials/" + pair.Key + ".mat", spec.unlit ? unlit : natural ? surface : lit);
                 material.SetColor("_BaseColor", spec.color);
                 Texture2D texture = spec.texture == "paver" ? paver : spec.texture == "roof" ? roof : null;
                 material.SetTexture("_BaseMap", texture);
@@ -220,12 +237,24 @@ namespace MasterShifu.KungFuDojo
                 {
                     material.SetFloat("_Metallic", spec.metallic);
                     material.SetFloat("_Smoothness", spec.smoothness);
-                    // Matte, graphic surfaces: no sky reflections, highlights only on the metals.
-                    bool shiny = spec.metallic > 0;
+                    // The painted moods are matte and graphic: no sky reflections, highlights only on the metals.
+                    // A realistic mood lets every surface catch the light.
+                    bool shiny = spec.metallic > 0 || palette.realistic;
                     material.SetFloat("_SpecularHighlights", shiny ? 1 : 0);
                     SetKeyword(material, "_SPECULARHIGHLIGHTS_OFF", !shiny);
-                    material.SetFloat("_EnvironmentReflections", 0);
-                    SetKeyword(material, "_ENVIRONMENTREFLECTIONS_OFF", true);
+                    material.SetFloat("_EnvironmentReflections", palette.realistic ? 1 : 0);
+                    SetKeyword(material, "_ENVIRONMENTREFLECTIONS_OFF", !palette.realistic);
+                    if (natural)
+                    {
+                        material.SetFloat("_GrainScale", spec.grainScale);
+                        material.SetVector("_GrainStretch", spec.grainStretch);
+                        material.SetFloat("_GrainStrength", spec.grainStrength);
+                        material.SetFloat("_Bump", spec.bump);
+                        material.SetFloat("_Moss", spec.moss);
+                        material.SetColor("_MossColor", spec.mossColor.a > 0 ? spec.mossColor : palette.mossColor);
+                        material.SetFloat("_Wet", spec.wet);
+                        material.SetFloat("_Puddles", spec.puddles);
+                    }
                     bool glow = spec.emission > 0;
                     SetKeyword(material, "_EMISSION", glow);
                     material.SetColor("_EmissionColor", glow ? spec.color * spec.emission : Color.black);
@@ -242,7 +271,7 @@ namespace MasterShifu.KungFuDojo
             skyMaterial.SetFloat("_Mapping", 1);
             skyMaterial.DisableKeyword("_MAPPING_6_FRAMES_LAYOUT");
             skyMaterial.SetFloat("_ImageType", 0);
-            skyMaterial.SetFloat("_Exposure", 1);
+            skyMaterial.SetFloat("_Exposure", palette.skyExposure > 0 ? palette.skyExposure : 1);
             skyMaterial.SetColor("_Tint", new Color(.5f, .5f, .5f, .5f));
             EditorUtility.SetDirty(skyMaterial);
             return result;
@@ -612,7 +641,8 @@ namespace MasterShifu.KungFuDojo
                 RenderSettings.skybox = sky;
             }
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogMode = palette.realistic ? FogMode.ExponentialSquared : FogMode.Linear;
+            RenderSettings.fogDensity = palette.realistic ? palette.fogDensity : .01f;
             RenderSettings.fogColor = palette.fogColor;
             RenderSettings.fogStartDistance = palette.fogStart;
             RenderSettings.fogEndDistance = palette.fogEnd;
@@ -635,6 +665,7 @@ namespace MasterShifu.KungFuDojo
                 RenderSettings.sun = key;
                 EditorUtility.SetDirty(key);
             }
+            JianghuAtmosphere.Apply(scene, root, palette, key, FindElephant(scene));
         }
 
         /// <summary>
@@ -702,6 +733,8 @@ namespace MasterShifu.KungFuDojo
             if (!root || !main) throw new InvalidOperationException("The kung fu scene has no training ground or camera.");
             bool wasAsync = ShaderUtil.allowAsyncCompilation;
             ShaderUtil.allowAsyncCompilation = false;
+            // Outside Play mode nothing moves, so wind the mist and dust forward to how they look mid-scene.
+            foreach (var particles in All<ParticleSystem>(scene)) particles.Simulate(40, true, true);
             try
             {
                 Rect rect = main.rect;
@@ -719,11 +752,14 @@ namespace MasterShifu.KungFuDojo
                     new { name = "top", from = new Vector3(0, 120, 8), to = new Vector3(0, 0, 14), fov = 50f },
                     new { name = "reverse", from = new Vector3(0, 7, 30), to = new Vector3(0, 2, -30), fov = 55f },
                     new { name = "hall", from = new Vector3(6, 3, 12), to = new Vector3(0, 11, 48), fov = 50f },
+                    new { name = "hero", from = new Vector3(5, 1.7f, -17), to = new Vector3(-1, 5.5f, 30), fov = 46f },
+                    new { name = "low", from = new Vector3(-9, 1.1f, -9), to = new Vector3(4, 3.2f, 20), fov = 50f },
                 };
                 var temp = new GameObject("Kung Fu preview camera") { hideFlags = HideFlags.HideAndDontSave };
                 var camera = temp.AddComponent<Camera>();
                 camera.CopyFrom(main);
                 camera.rect = new Rect(0, 0, 1, 1);
+                JianghuAtmosphere.CopyCameraLook(main, camera);
                 foreach (var view in views)
                 {
                     camera.fieldOfView = view.fov;

@@ -301,7 +301,7 @@ namespace DigiPhant
                 var target = kickTargets[activeTarget];
                 progress.color = Gold;
                 string instructionForTarget = target.revealed
-                    ? target.isBall ? "Face the giant ball and show a V sign" : "Face the giant dummy and show a V sign"
+                    ? target.isBall ? "Face the ball, P2 makes two fists" : "Face the dummy, P2 makes two fists"
                     : "Follow the gold trail to the next ring";
                 progress.text = $"{activeTarget + 1}/{kickTargets.Length}  ·  {instructionForTarget}";
                 PlaceMarker(target.revealed ? target.position : target.approach, target.revealed ? 6.8f : 2.8f);
