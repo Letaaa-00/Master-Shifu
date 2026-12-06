@@ -6,6 +6,8 @@ Three performers help an apprentice kung fu elephant pass his mountain trials. T
 
 [Watch the performance](https://youtu.be/uxwwsOSnuXU) · [Presentation and portfolio spread](https://www.figma.com/deck/Nh1ludVsvpsubRU6bkdAWd) · [FigJam concept board](https://www.figma.com/board/stpZxFNnDMo9g62LxjnN5n/plan?node-id=0-1&t=ugNZKCC7GBYNhRjG-1) · [Design journal, Weeks 13–14](https://nap-stock-87188282.figma.site)
 
+[Team Google Drive — performance video and demonstration document](https://drive.google.com/drive/folders/1EUl3Fm9mhafsZY2InIUC94jzJfyBP5CR?usp=sharing)
+
 ## From a movement sketch to a shared character
 
 We started on FigJam with three movement studies: a quick sidestep, a front-foot kick and a shake that travelled through the elephant’s shoulders, ears and trunk. The kick gave us a simple design question. If someone in front of a webcam made a gesture, could another person tell from the elephant and its target that the kick had landed?
